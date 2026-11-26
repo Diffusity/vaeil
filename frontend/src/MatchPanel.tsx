@@ -40,10 +40,13 @@ function readMatch(value: unknown): Match {
     ...(typeof value.conversation_id === 'string' ? { conversation_id: value.conversation_id } : {}) };
 }
 
-export function MatchPanel({ onSessionExpired }: { onSessionExpired: () => void }) {
+export function MatchPanel({ active, onSessionExpired }: { active: boolean; onSessionExpired: () => void }) {
   const [matches, setMatches] = useState<Match[] | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const sheet = useRef<HTMLDialogElement>(null);
+  const selected = matches?.find(match => match.match_id === selectedId);
   const scope = useRef<AbortController | null>(null);
   const locked = useRef(false);
 
@@ -69,6 +72,7 @@ export function MatchPanel({ onSessionExpired }: { onSessionExpired: () => void 
         const expected = path.split('/').at(-2);
         if (encodeURIComponent(changed.match_id) !== expected || changed.decision !== decision) throw new Error('Invalid decision response');
         setMatches(current => current?.map(item => item.match_id === changed.match_id ? changed : item) ?? null);
+        if (sheet.current?.dataset.matchId === changed.match_id) sheet.current.close();
       }
     } catch {
       if (!signal.aborted) setError('Could not confirm the Match request. Refresh Matches and try again.');
@@ -78,11 +82,17 @@ export function MatchPanel({ onSessionExpired }: { onSessionExpired: () => void 
   }, [onSessionExpired]);
 
   useEffect(() => {
+    if (!active) {
+      sheet.current?.close();
+      setSelectedId(null);
+      return;
+    }
+    setMatches(null);
     const controller = new AbortController();
     scope.current = controller; locked.current = false;
     void run('/api/me/matches');
     return () => { controller.abort(); scope.current = null; };
-  }, [run]);
+  }, [active, run]);
 
   return <section aria-labelledby="match-heading">
     <h3 id="match-heading">Matches</h3>
@@ -91,21 +101,38 @@ export function MatchPanel({ onSessionExpired }: { onSessionExpired: () => void 
     {error && <p role="alert">{error}</p>}
     {matches?.length === 0 && <p>No Matches yet.</p>}
     {!!matches?.length && <ul>{matches.map(item => <li key={item.match_id}>
-      <h4>{item.partner.pseudonym}</h4>
+      <h4><button className="match-row" aria-disabled={busy} aria-label={'View Match with ' + item.partner.pseudonym}
+        onClick={() => {
+          if (busy) return;
+          setSelectedId(item.match_id);
+          sheet.current?.showModal();
+        }}><span>{item.partner.pseudonym}</span><span aria-hidden="true">›</span></button></h4>
       {item.state === 'declined' && <p>Match declined.</p>}
-      {item.state === 'pending' && (item.decision ? <p>Waiting for the other Member.</p> :
-        (['accept', 'decline'] as const).map(decision => <button key={decision} disabled={busy}
-          onClick={() => void run('/api/me/matches/' + encodeURIComponent(item.match_id) + '/decision', decision)}>
-          {decision === 'accept' ? 'Accept Match' : 'Decline Match'}
-        </button>))}
+      {item.state === 'pending' && <p>{item.decision ? 'Waiting for the other Member.' : 'Ready to review'}</p>}
       {item.state === 'accepted' && item.conversation_id &&
         <a href={'/?conversation=' + encodeURIComponent(item.conversation_id)}>Open Conversation</a>}
-      <details open={item.state === 'pending' && item.decision === null}>
-        <summary>Values Profile</summary>
-        <dl>{Object.entries(item.partner.values_profile).map(([label, value]) => <div key={label}>
-          <dt>{label}</dt><dd>{Array.isArray(value) ? value.join(', ') : value}</dd>
-        </div>)}</dl>
-      </details>
     </li>)}</ul>}
+    <dialog className="match-sheet" ref={sheet} aria-labelledby="sheet-pseudonym" data-match-id={selectedId}
+      onClick={event => {
+        if (event.target === event.currentTarget) event.currentTarget.close();
+      }}>
+      <div className="match-sheet-body">
+        <header>
+          <div><p>Values Profile</p><h2 id="sheet-pseudonym">{selected?.partner.pseudonym}</h2></div>
+          <button className="sheet-close" aria-label="Close Match details" autoFocus onClick={() => sheet.current?.close()}>×</button>
+        </header>
+        {selected && <>
+          <dl>{Object.entries(selected.partner.values_profile).filter(([, value]) => value.length > 0).map(([label, value]) =>
+            <div key={label}><dt>{label}</dt><dd>{Array.isArray(value) ? value.join(', ') : value}</dd></div>)}</dl>
+          {error && <p role="alert">{error}</p>}
+          {selected.state === 'pending' && !selected.decision && <div className="sheet-actions">
+            {(['decline', 'accept'] as const).map(choice => <button key={choice} disabled={busy} onClick={() =>
+              void run('/api/me/matches/' + encodeURIComponent(selected.match_id) + '/decision', choice)}>
+              {choice === 'accept' ? 'Accept Match' : 'Decline Match'}
+            </button>)}
+          </div>}
+        </>}
+      </div>
+    </dialog>
   </section>;
 }

@@ -30,11 +30,16 @@ export function MemberApp({ onSessionExpired, onSignOut, busy, error }: {
   onSessionExpired: () => void; onSignOut: () => void; busy: boolean; error: string;
 }) {
   const [view, setView] = useState(destination);
+  const [profileVisited, setProfileVisited] = useState(view === 'profile');
   const [promptIndex, setPromptIndex] = useState(0);
   const [title, description] = prompts[promptIndex];
   const conversationId = new URLSearchParams(window.location.search).get('conversation');
   useEffect(() => {
-    const navigate = () => setView(destination());
+    const navigate = () => {
+      const next = destination();
+      if (next === 'profile') setProfileVisited(true);
+      setView(next);
+    };
     window.addEventListener('hashchange', navigate);
     return () => window.removeEventListener('hashchange', navigate);
   }, []);
@@ -57,15 +62,16 @@ export function MemberApp({ onSessionExpired, onSignOut, busy, error }: {
         </button>
       </nav>
       <button className="member-signout" aria-label="Sign out" title="Sign out" onClick={onSignOut} disabled={busy}>
-        <span aria-hidden="true">↪</span>
+        Sign out
       </button>
     </header>
     {error && <p role="alert">{error}</p>}
-    {conversationId ? <ConversationPanel conversationId={conversationId} onUnauthorized={onSessionExpired} />
-      : view === 'profile' ? <div className="member-profile">
+    {profileVisited && !conversationId && <div className="member-profile" hidden={view !== 'profile'}>
         <p>Your membership is approved.</p>
         <ProfileForm onSessionExpired={onSessionExpired} />
-      </div> : <div className="member-viewport">
+      </div>}
+    {conversationId ? <ConversationPanel conversationId={conversationId} onUnauthorized={onSessionExpired} />
+      : <div className="member-viewport" hidden={view === 'profile'}>
         <div className={'member-track ' + (view === 'matches' ? 'show-matches' : '')}>
           <div className="member-home" inert={view !== 'home'}>
             <button className="member-banner" onClick={() => open('matches')}>
@@ -83,7 +89,7 @@ export function MemberApp({ onSessionExpired, onSignOut, busy, error }: {
             </div>
           </div>
           <div className="member-matches" inert={view !== 'matches'}>
-            {view === 'matches' && <MatchPanel onSessionExpired={onSessionExpired} />}
+            <MatchPanel active={view === 'matches'} onSessionExpired={onSessionExpired} />
           </div>
         </div>
       </div>}

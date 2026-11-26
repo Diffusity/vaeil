@@ -2,7 +2,7 @@
 
 ## Signed-in Member navigation
 
-`frontend/src/AdmissionPanel.tsx:83` opens the Member UI after the server identifies an approved Member. `frontend/src/MemberApp.tsx:29` provides Home, Matches, the Values Profile editor and existing Conversation deep links. Two captured artwork loops animate Home. Members who prefer reduced motion see still frames and an immediate tab change. The right header control signs out until the private assistant is implemented. The Match response controls the waiting state and the Conversation link in `frontend/src/MatchPanel.tsx:96`.
+`frontend/src/AdmissionPanel.tsx:91` opens the Member UI after the server identifies an approved Member. `frontend/src/MemberApp.tsx:29` provides Home, Matches, the Values Profile editor and existing Conversation deep links. Two captured artwork loops animate Home. Members who prefer reduced motion see still frames and an immediate tab change. The right header control is labeled Sign out. The profile editor retains unsaved edits while the Member switches tabs, and ending the session clears its selected tab. Opening a Match presents its approved partner projection in a modal sheet with a 240 ms transition. An HTTP failure leaves the decision available for retry. The Match response controls the waiting state and the Conversation link in `frontend/src/MatchPanel.tsx:111`.
 
 Vaeil — values-based matching with AI-assisted safety for 18–28 students and young professionals. This file is part of the IT643 evaluation: it must match the code at `file:line`, and a claim the code does not back is graded as absent.
 

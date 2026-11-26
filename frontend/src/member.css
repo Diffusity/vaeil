@@ -37,8 +37,8 @@
   border-radius: 30px; border: 1px solid white; background: var(--surface);
 }
 .member-bar nav img { width: 18px; height: 18px; object-fit: contain; }
-.member-signout { justify-self: end; }
-.member-signout span, .member-banner span:last-child {
+.member-bar .member-signout { justify-self: end; font-size: 12px; padding-inline: 8px; }
+.member-banner span:last-child {
   display: grid; place-items: center; margin: auto; width: 34px; height: 34px;
   border: 1px solid white; border-radius: 50%; background: var(--surface); font-size: 19px;
 }
@@ -46,6 +46,7 @@
 .member-track { display: flex; align-items: flex-start; transition: transform 200ms ease-out; }
 .member-track.show-matches { transform: translateX(-100%); }
 .member-track > div { flex: 0 0 100%; min-width: 0; }
+.member-matches[inert] { max-height: calc(100svh - 67px); overflow: hidden; }
 .member-home {
   display: grid; position: relative; isolation: isolate;
   min-height: max(610px, calc(100svh - 67px));
@@ -83,11 +84,42 @@
 .member-matches ul { padding: 0; list-style: none; }
 .member-matches li { padding: 22px; border-radius: 17px; background: #fcfaf7; margin-bottom: 12px; overflow-wrap: anywhere; }
 .member-matches li h4 { margin: 0; font: 400 26px var(--serif); }
-.member-matches li button { margin: 4px 6px 4px 0; background: var(--ink); border-radius: 12px; }
+.member-matches .match-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  width: 100%; min-height: 44px; padding: 0; text-align: left;
+  color: var(--ink); background: transparent; font: inherit;
+}
+.match-row span[aria-hidden] { color: #726b61; font: 24px Arial, sans-serif; }
 .member-matches a { color: #203f2e; }
-.member-matches details { margin-top: 18px; border-top: 1px solid #e8e1d8; }
-.member-matches summary { cursor: pointer; padding: 12px 0 4px; font-size: 14px; }
 .member-matches li p { color: #535e50; }
-.member-matches dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); font-size: 14px; }
+.match-sheet {
+  position: fixed; inset: auto 0 0; margin: 0 auto; padding: 0;
+  width: min(100%, 480px); max-width: 100%; max-height: 88dvh;
+  overflow: auto; overscroll-behavior: contain; border: 0; border-radius: 20px 20px 0 0;
+  background: var(--paper); color: var(--ink); transform: translateY(100%);
+  transition: transform 240ms ease-out, overlay 240ms allow-discrete, display 240ms allow-discrete;
+}
+.match-sheet[open] { transform: translateY(0); }
+.match-sheet::backdrop { background: transparent; transition: background 240ms ease-out, overlay 240ms allow-discrete, display 240ms allow-discrete; }
+.match-sheet[open]::backdrop { background: rgb(28 33 31 / 55%); }
+@starting-style {
+  .match-sheet[open] { transform: translateY(100%); }
+  .match-sheet[open]::backdrop { background: transparent; }
+}
+.match-sheet-body { padding: 14px 24px max(22px, env(safe-area-inset-bottom)); overflow-wrap: anywhere; }
+.match-sheet-body::before { display: block; content: ''; width: 60px; height: 4px; margin: 0 auto 18px; background: #dfdbd4; border-radius: 4px; }
+.match-sheet header { display: flex; justify-content: space-between; gap: 12px; align-items: start; }
+.match-sheet header p { font-size: 13px; color: #605b53; margin: 0 0 2px; }
+.match-sheet h2 { font: 400 32px/1.12 var(--serif); margin: 0; }
+.sheet-close { min-width: 44px; min-height: 44px; padding: 0; color: var(--ink); background: var(--surface); border-radius: 50%; font-size: 24px; }
+.match-sheet dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 20px 0; }
+.match-sheet dl div:last-child { grid-column: 1 / -1; }
+.match-sheet dt { font-size: 12px; color: #625e57; }
+.match-sheet dd { margin: 2px 0 0; font-size: 15px; font-weight: 400; }
+.sheet-actions { display: flex; gap: 10px; margin-top: 20px; }
+.sheet-actions button { flex: 1; min-height: 46px; border-radius: 13px; background: var(--ink); }
+.sheet-actions button:first-child { color: var(--ink); background: var(--surface); border: 1px solid #d4cfc5; }
 .member-profile { padding: 0 12px 24px; }
-@media (prefers-reduced-motion: reduce) { .member-track { transition: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .member-track, .match-sheet, .match-sheet::backdrop { transition: none; }
+}

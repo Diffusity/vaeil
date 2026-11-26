@@ -5,6 +5,12 @@ import type { FormEvent, ReactNode } from 'react';
 
 type Principal = { role: 'applicant' | 'member' | 'admin'; admission: 'NeedsReview' | 'Approved' | 'Rejected' };
 
+function clearMemberTab() {
+  if (['#home', '#matches', '#profile'].includes(window.location.hash)) {
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+  }
+}
+
 export function AdmissionPanel({ children }: { children: ReactNode }) {
   const [mode, setMode] = useState<'apply' | 'login' | null>(null);
   const [busy, setBusy] = useState(false);
@@ -14,6 +20,7 @@ export function AdmissionPanel({ children }: { children: ReactNode }) {
   const [principal, setPrincipal] = useState<Principal | null>(null);
 
   const sessionExpired = useCallback(() => {
+    clearMemberTab();
     authVersion.current += 1;
     setPrincipal(null); setMode(null); setMessage('Your session has expired. Please sign in again.');
   }, []);
@@ -74,6 +81,7 @@ export function AdmissionPanel({ children }: { children: ReactNode }) {
     try {
       const response = await fetch('/api/session', { method: 'DELETE', credentials: 'same-origin' });
       if (!response.ok) throw new Error('Unavailable');
+      clearMemberTab();
       setPrincipal(null); setMessage('You are signed out.');
     } catch { setError('Could not sign out. Please try again.'); }
     finally { setBusy(false); }
