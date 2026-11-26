@@ -1,13 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ProfileForm } from './ProfileForm';
 import { AdminConsole } from './AdminConsole';
-import { MatchPanel } from './MatchPanel';
-import { ConversationPanel } from './ConversationPanel';
-import type { FormEvent } from 'react';
+import { MemberApp } from './MemberApp';
+import type { FormEvent, ReactNode } from 'react';
 
 type Principal = { role: 'applicant' | 'member' | 'admin'; admission: 'NeedsReview' | 'Approved' | 'Rejected' };
 
-export function AdmissionPanel() {
+export function AdmissionPanel({ children }: { children: ReactNode }) {
   const [mode, setMode] = useState<'apply' | 'login' | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -32,7 +30,6 @@ export function AdmissionPanel() {
     }).catch(() => {});
     return () => { active = false; };
   }, []);
-  const conversationId = new URLSearchParams(window.location.search).get('conversation');
 
   function select(next: 'apply' | 'login') {
     authVersion.current += 1;
@@ -82,7 +79,10 @@ export function AdmissionPanel() {
     finally { setBusy(false); }
   }
 
-  return <section aria-labelledby="membership-heading">
+  if (principal?.role === 'member' && principal.admission === 'Approved') {
+    return <MemberApp onSessionExpired={sessionExpired} onSignOut={signOut} busy={busy} error={error} />;
+  }
+  return <main>{children}<section aria-labelledby="membership-heading">
     <h2 id="membership-heading">Membership</h2>
     {principal ? <>
       <p>{principal.admission === 'NeedsReview' ? 'Your application is under review.'
@@ -93,12 +93,6 @@ export function AdmissionPanel() {
       <button onClick={() => select('login')} disabled={busy}>Sign in</button>
     </nav>}
     {principal?.role === 'admin' && principal.admission === 'Approved' && <AdminConsole onSessionExpired={sessionExpired} />}
-    {principal?.role === 'member' && principal.admission === 'Approved' && <>
-      <ProfileForm onSessionExpired={sessionExpired} />
-      <MatchPanel onSessionExpired={sessionExpired} />
-    </>}
-    {principal?.role === 'member' && principal.admission === 'Approved' && conversationId
-      && <ConversationPanel conversationId={conversationId} onUnauthorized={sessionExpired} />}
     {mode && <form onSubmit={submit}>
       {mode === 'apply' && <>
         <p>Demo only — use fictional details.</p>
@@ -119,5 +113,5 @@ export function AdmissionPanel() {
     {busy && <p role="status">Checking your request…</p>}
     {message && <p>{message}</p>}
     {error && <p role="alert">{error}</p>}
-  </section>;
+  </section><footer>Values-based matching · human admission review</footer></main>;
 }

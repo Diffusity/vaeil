@@ -92,9 +92,6 @@ export function MatchPanel({ onSessionExpired }: { onSessionExpired: () => void 
     {matches?.length === 0 && <p>No Matches yet.</p>}
     {!!matches?.length && <ul>{matches.map(item => <li key={item.match_id}>
       <h4>{item.partner.pseudonym}</h4>
-      <dl>{Object.entries(item.partner.values_profile).map(([label, value]) => <div key={label}>
-        <dt>{label}</dt><dd>{Array.isArray(value) ? value.join(', ') : value}</dd>
-      </div>)}</dl>
       {item.state === 'declined' && <p>Match declined.</p>}
       {item.state === 'pending' && (item.decision ? <p>Waiting for the other Member.</p> :
         (['accept', 'decline'] as const).map(decision => <button key={decision} disabled={busy}
@@ -103,6 +100,12 @@ export function MatchPanel({ onSessionExpired }: { onSessionExpired: () => void 
         </button>))}
       {item.state === 'accepted' && item.conversation_id &&
         <a href={'/?conversation=' + encodeURIComponent(item.conversation_id)}>Open Conversation</a>}
+      <details open={item.state === 'pending' && item.decision === null}>
+        <summary>Values Profile</summary>
+        <dl>{Object.entries(item.partner.values_profile).map(([label, value]) => <div key={label}>
+          <dt>{label}</dt><dd>{Array.isArray(value) ? value.join(', ') : value}</dd>
+        </div>)}</dl>
+      </details>
     </li>)}</ul>}
   </section>;
 }

@@ -1,5 +1,9 @@
 # Testing
 
+## Returning to a pending Match
+
+`frontend/tests/matching.spec.js:32` opens Home in the returning Member’s authenticated browser after their first acceptance. It selects Matches, checks the waiting message, and checks that the Conversation link is absent. After the other Member accepts, both browsers receive a link to the same Conversation. The first run against the shipped UI failed because it had no Home navigation control.
+
 **Current evidence:** 742 Python tests pass locally: 720 product/domain/application/transport/storage/boundary cases and 22 tooling cases; 152 PostgreSQL variants were skipped locally and are collected for disposable-database CI. T9 browser evidence is below. The22 Python tooling cases include five benchmark-client guard regressions. T1 merged with401 after Windows CI passed on final head `6066868`, preserved by merge commit `4f9ca80`. Windows checks run Ruff, assumption validation and pytest. T1 adds identity/profile/projection, opaque private values and the exact unwrap boundary; T3 supplies only a fictional same-origin HTTP/React demo; T6 admission/session/own-profile APIs and minimal registration/session UI are tested; T7 provides a minimal Conversation reader/composer; T10 adds local anonymous Match display and bilateral Conversation opening; deployed Conversation checks and remaining product flows are pending. **Coverage stays 3 of 6 rules domain-level, 0 of 6 end-to-end. Rule 5 is partial.**
 
 ## How to run

@@ -1,0 +1,91 @@
+import { useEffect, useState } from 'react';
+import { ConversationPanel } from './ConversationPanel';
+import { MatchPanel } from './MatchPanel';
+import { ProfileForm } from './ProfileForm';
+import avatar from './assets/member/avatar.png';
+import banner from './assets/member/banner.gif';
+import stillBanner from './assets/member/banner.png';
+import cocktail from './assets/member/cocktail.png';
+import homeOrb from './assets/member/home-orb.gif';
+import stillOrb from './assets/member/home-orb.png';
+import homeIcon from './assets/member/wave-dot.png';
+import matchesIcon from './assets/member/intro-icon.png';
+import './member.css';
+
+const prompts = [
+  ['What feels like home?', 'Think of a small ritual you’d love to share with someone. What makes it yours?'],
+  ['A Sunday well spent', 'Picture an unhurried day together. Which part would you most look forward to?'],
+  ['Feeling understood', 'Think of a time someone really listened. What did they do that stayed with you?'],
+] as const;
+
+type Destination = 'home' | 'matches' | 'profile';
+
+function destination(): Destination {
+  if (window.location.hash === '#matches') return 'matches';
+  if (window.location.hash === '#profile') return 'profile';
+  return 'home';
+}
+
+export function MemberApp({ onSessionExpired, onSignOut, busy, error }: {
+  onSessionExpired: () => void; onSignOut: () => void; busy: boolean; error: string;
+}) {
+  const [view, setView] = useState(destination);
+  const [promptIndex, setPromptIndex] = useState(0);
+  const [title, description] = prompts[promptIndex];
+  const conversationId = new URLSearchParams(window.location.search).get('conversation');
+  useEffect(() => {
+    const navigate = () => setView(destination());
+    window.addEventListener('hashchange', navigate);
+    return () => window.removeEventListener('hashchange', navigate);
+  }, []);
+  function open(next: Destination) {
+    const hash = '#' + next;
+    if (conversationId) window.location.assign('/' + hash);
+    else window.location.hash = hash;
+  }
+  return <main className="member-app" aria-label="Vaeil">
+    <header className="member-bar">
+      <button className="member-avatar" aria-label="Your profile" onClick={() => open('profile')}>
+        <img src={avatar} alt="" />
+      </button>
+      <nav aria-label="Member navigation">
+        <button aria-pressed={!conversationId && view === 'home'} onClick={() => open('home')}>
+          <img src={homeIcon} alt="" />Home
+        </button>
+        <button aria-pressed={!conversationId && view === 'matches'} onClick={() => open('matches')}>
+          <img src={matchesIcon} alt="" />Matches
+        </button>
+      </nav>
+      <button className="member-signout" aria-label="Sign out" title="Sign out" onClick={onSignOut} disabled={busy}>
+        <span aria-hidden="true">↪</span>
+      </button>
+    </header>
+    {error && <p role="alert">{error}</p>}
+    {conversationId ? <ConversationPanel conversationId={conversationId} onUnauthorized={onSessionExpired} />
+      : view === 'profile' ? <div className="member-profile">
+        <p>Your membership is approved.</p>
+        <ProfileForm onSessionExpired={onSessionExpired} />
+      </div> : <div className="member-viewport">
+        <div className={'member-track ' + (view === 'matches' ? 'show-matches' : '')}>
+          <div className="member-home" inert={view !== 'home'}>
+            <button className="member-banner" onClick={() => open('matches')}>
+              <picture><source media="(prefers-reduced-motion: reduce)" srcSet={stillBanner} /><img src={banner} alt="" /></picture>
+              <span>See your Matches</span><span aria-hidden="true">→</span>
+            </button>
+            <div className="member-prompt">
+              <img src={cocktail} alt="" />
+              <div aria-live="polite"><h1>{title}</h1><p>{description}</p></div>
+              <button onClick={() => open('profile')}>Explore my values <span aria-hidden="true">→</span></button>
+            </div>
+            <div className="member-orb">
+              <picture><source media="(prefers-reduced-motion: reduce)" srcSet={stillOrb} /><img src={homeOrb} alt="" /></picture>
+              <button onClick={() => setPromptIndex(current => (current + 1) % prompts.length)}>Another prompt</button>
+            </div>
+          </div>
+          <div className="member-matches" inert={view !== 'matches'}>
+            {view === 'matches' && <MatchPanel onSessionExpired={onSessionExpired} />}
+          </div>
+        </div>
+      </div>}
+  </main>;
+}

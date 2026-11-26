@@ -27,6 +27,7 @@ async function member(page, index, decision = 'approve') {
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible();
+  if (decision === 'approve') await page.getByRole('button', { name: 'Your profile' }).click();
   return email;
 }
 

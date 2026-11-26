@@ -34,7 +34,7 @@ function parseView(data: unknown): DemoView {
   return data as DemoView;
 }
 
-function App() {
+function DemoProfile() {
   const [view, setView] = useState<DemoView | null>(null);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -52,7 +52,7 @@ function App() {
     return () => controller.abort();
   }, [attempt]);
   const profile = view?.values_profile;
-  return <main>
+  return <>
     <header><h1>Vaeil</h1><p>Meet through what matters.</p></header>
     <aside>Demo only — don't enter real personal details. This profile is fictional.</aside>
     <section aria-labelledby="profile-heading">
@@ -74,9 +74,7 @@ function App() {
         {profile.about && <p>{profile.about}</p>}
       </>}
     </section>
-    <AdmissionPanel />
-    <footer>Values-based matching · human admission review</footer>
-  </main>;
+  </>;
 }
 
-createRoot(document.getElementById('root')!).render(<App />);
+createRoot(document.getElementById('root')!).render(<AdmissionPanel><DemoProfile /></AdmissionPanel>);

@@ -18,6 +18,9 @@ test('Admin proposes one Match, and only mutual acceptance opens a Conversation'
     await expect(page.getByText('1 Match proposed.', { exact: true })).toBeVisible();
     await login(left, 'matching-a', 'Fictional chat password');
     await login(right, 'matching-b', 'Fictional chat password');
+    for (const member of [left, right]) {
+      await member.getByRole('button', { name: 'Matches', exact: true }).click();
+    }
     const leftMatches = left.getByRole('region', { name: 'Matches', exact: true });
     const rightMatches = right.getByRole('region', { name: 'Matches', exact: true });
     await expect(leftMatches.getByText('Watchtower', { exact: true })).toBeVisible();
@@ -25,6 +28,10 @@ test('Admin proposes one Match, and only mutual acceptance opens a Conversation'
     await expect(leftMatches.locator('b')).toHaveCount(0);
     await expect(leftMatches).not.toContainText(/FictionalOrchard|matching-b@example\.invalid|2000-01-01/);
     await leftMatches.getByRole('button', { name: 'Accept Match' }).click();
+    await expect(leftMatches.getByText('Waiting for the other Member.')).toBeVisible();
+    await left.goto('/');
+    await expect(left.getByRole('button', { name: 'Home', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await left.getByRole('button', { name: 'Matches', exact: true }).click();
     await expect(leftMatches.getByText('Waiting for the other Member.')).toBeVisible();
     await expect(leftMatches.getByRole('link', { name: 'Open Conversation' })).toHaveCount(0);
     await rightMatches.getByRole('button', { name: 'Accept Match' }).click();
@@ -72,9 +79,11 @@ test('a delayed Matches session error cannot sign out a newer Member', async ({ 
   try {
     await page.goto('/');
     await signInOnCurrentPage('browser-a');
+    await page.getByRole('button', { name: 'Matches', exact: true }).click();
     await started;
     await page.getByRole('button', { name: 'Sign out', exact: true }).click();
     await signInOnCurrentPage('browser-b');
+    await page.getByRole('button', { name: 'Matches', exact: true }).click();
     release();
     await expect(page.locator('body')).toHaveAttribute('data-old-match-response', '401');
     await expect(page.getByRole('region', { name: 'Matches', exact: true })).toBeVisible();
