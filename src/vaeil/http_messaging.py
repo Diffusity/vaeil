@@ -1,5 +1,5 @@
 """Explicit authorized Message payloads; no generic body-bearing record export."""
-from fastapi import Body, Depends, Response
+from fastapi import Body, Depends, Query, Response
 from vaeil.domain import messaging as m
 from vaeil.domain.conversation import ConversationNotFoundError
 
@@ -29,8 +29,10 @@ def attach_message_routes(app, provider, *, actor, check_origin, exact, safe_res
         return safe_response(sender_payload(view), 202)
 
     @app.get('/api/conversations/{conversation_id}/messages')
-    def read(conversation_id: str, principal=Depends(actor), messages=Depends(provider)):
-        view = messages.read_conversation(actor=principal, conversation_id=conversation_id)
+    def read(conversation_id: str, limit: int | None = Query(default=None, ge=1, le=100),
+             before: str | None = Query(default=None, min_length=1, max_length=200),
+             principal=Depends(actor), messages=Depends(provider)):
+        view = messages.read_conversation(actor=principal, conversation_id=conversation_id, limit=limit, before=before)
         if view.blocked:
             return safe_response(dict(conversation_id=view.conversation_id, blocked=True, delivered=[], attempts=[]))
         return safe_response(dict(conversation_id=view.conversation_id,

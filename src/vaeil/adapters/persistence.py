@@ -487,10 +487,19 @@ class SqlUnitOfWork:
             self._reserve_message_review(message)
         self._execute(update(messages).where(messages.c.message_id == message.message_id).values(**message_to_row(message)))
 
-    def list_delivered_messages(self, conversation_id):
-        rows = self._execute(select(messages).where(messages.c.conversation_id == conversation_id,
-            messages.c.outcome != m.MessageOutcome.WITHHELD.value).order_by(messages.c.delivered_at, messages.c.message_id)).mappings()
-        return tuple(row_to_message(row) for row in rows)
+    def list_delivered_messages(self, conversation_id, *, limit=None, before=None):
+        delivered = select(messages).where(messages.c.conversation_id == conversation_id,
+                                           messages.c.outcome != m.MessageOutcome.WITHHELD.value)
+        if before is not None:
+            anchor = self._execute(delivered.with_only_columns(messages.c.delivered_at)
+                                   .where(messages.c.message_id == before)).scalar_one_or_none()
+            if anchor is None:
+                raise m.MessageNotFoundError("Message not found.")
+            delivered = delivered.where((messages.c.delivered_at < anchor) |
+                                        ((messages.c.delivered_at == anchor) & (messages.c.message_id < before)))
+        newest_first = delivered.order_by(messages.c.delivered_at.desc(), messages.c.message_id.desc())
+        rows = self._execute(newest_first.limit(limit)).mappings()
+        return tuple(reversed([row_to_message(row) for row in rows]))
 
     def list_sender_messages(self, conversation_id, sender_id):
         rows = self._execute(select(messages).where(messages.c.conversation_id == conversation_id,
