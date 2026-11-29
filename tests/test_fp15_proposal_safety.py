@@ -21,7 +21,11 @@ def test_member_can_report_unreviewed_proposal_for_admin_review(repository_url):
         proposal, = client.get("/api/me/matches").json()["matches"]
         match_id = proposal["match_id"]
         assert proposal["state"] == "pending" and "conversation_id" not in proposal
-        receipt = client.post(f"/api/me/matches/{match_id}/reports", json={"reason": "scam"})
+        path = f"/api/me/matches/{match_id}/reports"
+        login(client, "b")
+        assert client.post(path, json={"reason": "scam"}).status_code == 404
+        login(client, "a")
+        receipt = client.post(path, json={"reason": "scam"})
         assert receipt.status_code == 201
         assert client.get("/api/admin/reports").status_code == 403
 
@@ -30,3 +34,6 @@ def test_member_can_report_unreviewed_proposal_for_admin_review(repository_url):
         assert row["report_id"] == receipt.json()["report_id"]
         assert row["match_id"] == match_id
         assert row["reason"] == "scam" and row["status"] == "pending"
+        reviewed = client.post(f"/api/admin/reports/{row['report_id']}/decision", json={"decision": "approve"})
+        assert reviewed.status_code == 204
+        assert client.get("/api/admin/reports").json() == {"reports": []}

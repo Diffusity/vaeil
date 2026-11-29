@@ -14,11 +14,15 @@ def test_member_resumes_their_own_interview_after_signing_in_again(repository_ur
         initial = client.get(path)
         assert initial.status_code == 200
         first_question = initial.json()["question"]
-        submitted = client.post(path + "/answers", json={"answer": answer})
+        submitted = client.post(path + "/answers", json={"answer": answer, "expected_turn": 0})
         assert submitted.status_code == 200
         next_question = submitted.json()["question"]
         assert next_question != first_question
         assert "garden" in next_question.lower() or "sister" in next_question.lower()
+        retry = client.post(path + "/answers", json={"answer": answer, "expected_turn": 0})
+        assert retry.json() == submitted.json()
+        stale = client.post(path + "/answers", json={"answer": "Another answer.", "expected_turn": 0})
+        assert stale.status_code == 409
         assert client.delete("/api/session").status_code == 204
         login(client, "b")
         assert answer not in client.get(path).text

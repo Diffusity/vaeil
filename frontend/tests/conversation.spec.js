@@ -30,6 +30,24 @@ test('unsent Conversation draft returns to its owner and stays private on a shar
   await expect(composer).toHaveValue('');
 });
 
+test('returning to a closed Conversation cannot send a saved draft', async ({ page }) => {
+  await signIn(page, 'browser-a');
+  await page.getByLabel('Message', { exact: true }).fill('A fictional unsent draft for a closed chat.');
+  await page.getByRole('button', { name: 'Home', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Another prompt' })).toBeVisible();
+  const path = '**/api/conversations/browser-conversation/messages';
+  const sends = [];
+  await page.route(path, async route => {
+    if (route.request().method() === 'POST') sends.push(route.request().url());
+    await route.fulfill({ json: { conversation_id: 'browser-conversation', blocked: true, delivered: [], attempts: [] } });
+  });
+  await page.goto('/?conversation=browser-conversation');
+  await expect(page.getByText('This Conversation is closed.', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Message', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Send Message' })).toHaveCount(0);
+  expect(sends).toEqual([]);
+});
+
 test('no recipient delivery before explicit human review; release delivers exactly once through real APIs', async ({ page, browser, request }) => {
   const context = await browser.newContext({ baseURL: 'http://127.0.0.1:8765' });
   const recipient = await context.newPage();
