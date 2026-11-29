@@ -74,6 +74,17 @@ reports = Table(
     UniqueConstraint("conversation_id", "reporter_id", name="report_conversation_reporter"),
 )
 
+match_reports = Table(
+    "match_reports", metadata,
+    Column("report_id", String, primary_key=True),
+    Column("match_id", String, ForeignKey("matches.match_id"), nullable=False),
+    Column("reporter_id", String, ForeignKey("members.member_id"), nullable=False),
+    Column("reason", String, nullable=False),
+    Column("created_at", String, nullable=False),
+    Column("decision", String),
+    UniqueConstraint("match_id", "reporter_id", name="report_match_reporter"),
+)
+
 audit_events = Table(
     "audit_events", metadata,
     Column("event_id", String, primary_key=True),
@@ -341,31 +352,46 @@ class SqlUnitOfWork:
     @staticmethod
     def _report_from_row(row) -> Report:
         decision = None if row["decision"] is None else ReportDecision(row["decision"])
-        return Report(row["report_id"], row["conversation_id"], row["reporter_id"], ReportReason(row["reason"]),
-                      datetime.fromisoformat(row["created_at"]), decision)
+        return Report(row["report_id"], row.get("conversation_id"), row["reporter_id"], ReportReason(row["reason"]),
+                      datetime.fromisoformat(row["created_at"]), decision, row.get("match_id"))
 
     def find_report(self, conversation_id, reporter_id):
         row = self._execute(select(reports).where(reports.c.conversation_id == conversation_id,
                                                    reports.c.reporter_id == reporter_id)).mappings().one_or_none()
         return None if row is None else self._report_from_row(row)
 
+    def find_match_report(self, match_id, reporter_id):
+        row = self._execute(select(match_reports).where(match_reports.c.match_id == match_id,
+            match_reports.c.reporter_id == reporter_id)).mappings().one_or_none()
+        return None if row is None else self._report_from_row(row)
+
     def add_report(self, report: Report):
-        self._execute(insert(reports).values(report_id=report.report_id, conversation_id=report.conversation_id,
-            reporter_id=report.reporter_id, reason=report.reason.value, created_at=report.created_at.isoformat()))
+        table, subject = ((match_reports, {"match_id": report.match_id}) if report.match_id is not None
+                          else (reports, {"conversation_id": report.conversation_id}))
+        self._execute(insert(table).values(**subject, report_id=report.report_id, reporter_id=report.reporter_id,
+            reason=report.reason.value, created_at=report.created_at.isoformat()))
+
+    @staticmethod
+    def _report_table(report_id):
+        return match_reports if report_id.startswith("proposal-") else reports
 
     def get_report(self, report_id: str) -> Report:
-        row = self._execute(select(reports).where(reports.c.report_id == report_id)).mappings().one_or_none()
+        table = self._report_table(report_id)
+        row = self._execute(select(table).where(table.c.report_id == report_id)).mappings().one_or_none()
         if row is None:
             raise ReportNotFoundError("Report not found.")
         return self._report_from_row(row)
 
     def list_pending_reports(self):
-        rows = self._execute(select(reports).where(reports.c.decision.is_(None)).order_by(
-            reports.c.created_at, reports.c.report_id)).mappings()
-        return tuple(self._report_from_row(row) for row in rows)
+        pending = []
+        for table in (reports, match_reports):
+            rows = self._execute(select(table).where(table.c.decision.is_(None))).mappings()
+            pending.extend(self._report_from_row(row) for row in rows)
+        return tuple(sorted(pending, key=lambda report: (report.created_at, report.report_id)))
 
     def set_report_decision(self, report_id: str, decision: ReportDecision):
-        self._execute(update(reports).where(reports.c.report_id == report_id).values(decision=decision.value))
+        table = self._report_table(report_id)
+        self._execute(update(table).where(table.c.report_id == report_id).values(decision=decision.value))
 
     def append_audit(self, event: AuditEvent) -> None:
         if not isinstance(event, AuditEvent):

@@ -54,6 +54,28 @@ class SafetyApplication:
             unit.commit()
             return report
 
+    def submit_match_report(self, *, actor, match_id, reason: ReportReason):
+        if not isinstance(reason, ReportReason):
+            raise TypeError("Use a Report reason.")
+        with self.repository.transaction() as unit:
+            self._require(unit, actor, Role.MEMBER)
+            match = unit.get_match(match_id)
+            match.participant_index(actor.principal_id)
+            prior = unit.find_match_report(match_id, actor.principal_id)
+            if prior is not None:
+                if prior.reason is reason:
+                    return prior
+                raise ReportConflictError("A Report already exists for this proposal.")
+            if match.state != "pending":
+                raise ReportConflictError("The proposal is no longer pending.")
+            now = self.clock.now()
+            report = Report("proposal-" + self.tokens.new_id(), None, actor.principal_id, reason, now,
+                            match_id=match_id)
+            unit.add_report(report)
+            self._audit(unit, actor, report.report_id, AuditKind.REPORT_SUBMITTED, now)
+            unit.commit()
+            return report
+
     def pending_reports(self, *, actor):
         with self.repository.transaction() as unit:
             self._require(unit, actor, Role.ADMIN)
