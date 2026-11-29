@@ -62,6 +62,16 @@ jobs:
         env:
           VAEIL_TEST_POSTGRES_URL: postgresql://postgres:contract-test-only@127.0.0.1:5432/postgres
         run: python -m pytest tests/test_repository_contract.py tests/test_t6_repository.py tests/test_t6_application.py tests/test_t6_profiles.py tests/test_t6_http.py tests/test_t7_repository.py tests/test_t7_application.py tests/test_t7_http.py tests/test_t7_runtime.py tests/test_t8_repository.py tests/test_t8_application.py tests/test_t8_http.py tests/test_t9_admin_http.py tests/test_t10_http.py tests/test_t11_http.py tests/test_private_unwrap_boundary.py tests/test_domain_purity.py -q
+      - name: Verify first full-product slices on SQLite and PostgreSQL
+        env:
+          VAEIL_TEST_POSTGRES_URL: postgresql://postgres:contract-test-only@127.0.0.1:5432/postgres
+        run: >-
+          python -m pytest -q
+          tests/test_private_photos_http.py
+          tests/test_fp05_interview_http.py
+          tests/test_fp11_preferences.py
+          tests/test_fp15_proposal_safety.py
+          tests/test_conversation_timeline_http.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:

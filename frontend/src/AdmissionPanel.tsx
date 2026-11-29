@@ -18,13 +18,33 @@ export function AdmissionPanel({ children }: { children: ReactNode }) {
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const authVersion = useRef(0);
+  const sessionChannel = useRef<BroadcastChannel | null>(null);
   const [principal, setPrincipal] = useState<Principal | null>(null);
 
-  const sessionExpired = useCallback(() => {
-    forgetDrafts(); clearMemberTab();
+  const clearSession = useCallback((notice: string) => {
+    forgetDrafts();
+    clearMemberTab();
     authVersion.current += 1;
-    setPrincipal(null); setMode(null); setMessage('Your session has expired. Please sign in again.');
+    setPrincipal(null);
+    setMode(null);
+    setError('');
+    setMessage(notice);
   }, []);
+  const sessionExpired = useCallback(() => {
+    clearSession('Your session has expired. Please sign in again.');
+  }, [clearSession]);
+  useEffect(() => {
+    if (typeof BroadcastChannel === 'undefined') return;
+    const channel = new BroadcastChannel('vaeil-session');
+    sessionChannel.current = channel;
+    channel.onmessage = event => {
+      if (event.data === 'signed-out') clearSession('You are signed out.');
+    };
+    return () => {
+      sessionChannel.current = null;
+      channel.close();
+    };
+  }, [clearSession]);
   useEffect(() => {
     let active = true;
     const version = authVersion.current;
@@ -46,7 +66,7 @@ export function AdmissionPanel({ children }: { children: ReactNode }) {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    authVersion.current += 1;
+    const version = ++authVersion.current;
     const form = event.currentTarget;
     const body = Object.fromEntries(new FormData(form));
     setBusy(true); setError(''); setMessage('');
@@ -56,6 +76,7 @@ export function AdmissionPanel({ children }: { children: ReactNode }) {
         body: JSON.stringify(mode === 'apply' ? { ...body, phone: body.phone || null } : body),
       });
       const data = await response.json();
+      if (version !== authVersion.current) return;
       if (!response.ok) {
         setError(data.reason === 'invalid_note' ? 'Remove contact details or rephrase your application note.'
           : data.reason === 'invalid_credentials' ? 'Could not sign in. Check your details and try again.'
@@ -72,7 +93,7 @@ export function AdmissionPanel({ children }: { children: ReactNode }) {
       }
       form.reset(); setMode(null);
     } catch {
-      setError('The service is unavailable. Please try again.');
+      if (version === authVersion.current) setError('The service is unavailable. Please try again.');
     } finally { setBusy(false); }
   }
 
@@ -82,8 +103,8 @@ export function AdmissionPanel({ children }: { children: ReactNode }) {
     try {
       const response = await fetch('/api/session', { method: 'DELETE', credentials: 'same-origin' });
       if (!response.ok) throw new Error('Unavailable');
-      forgetDrafts(); clearMemberTab();
-      setPrincipal(null); setMessage('You are signed out.');
+      clearSession('You are signed out.');
+      sessionChannel.current?.postMessage('signed-out');
     } catch { setError('Could not sign out. Please try again.'); }
     finally { setBusy(false); }
   }

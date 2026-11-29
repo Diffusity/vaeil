@@ -1,21 +1,41 @@
 """Private Member photo uploads and authenticated full-size views."""
+from asyncio import Semaphore
+from io import BytesIO
+
 from fastapi import Depends, Request, Response
+from PIL import Image
 from starlette.concurrency import run_in_threadpool
 
 from vaeil.domain.authentication import AccessDeniedError, Role
 
 MAX_UPLOAD_BYTES = 8 * 1024 * 1024
-PHOTO_SIGNATURES = {"image/png": b"\x89PNG\r\n\x1a\n", "image/jpeg": b"\xff\xd8\xff"}
+MAX_PHOTO_PIXELS = 24_000_000
+PHOTO_FORMATS = {"image/png": "PNG", "image/jpeg": "JPEG"}
+
+
+def is_decodable_photo(content: bytes, image_format: str) -> bool:
+    try:
+        with Image.open(BytesIO(content), formats=[image_format]) as photo:
+            if photo.width * photo.height > MAX_PHOTO_PIXELS:
+                return False
+            photo.verify()
+        with Image.open(BytesIO(content), formats=[image_format]) as photo:
+            photo.load()
+    except (OSError, SyntaxError, ValueError, Image.DecompressionBombError):
+        return False
+    return True
 
 
 def attach_photo_routes(app, provider, *, actor, check_origin, safe_response):
+    photo_decoder = Semaphore(1)
+
     @app.post("/api/me/photos", dependencies=[Depends(check_origin)])
     async def upload(request: Request, principal=Depends(actor), application=Depends(provider)):
         if principal.role is not Role.MEMBER:
             raise AccessDeniedError("Access is not permitted.")
         media_type = request.headers.get("content-type", "").lower()
-        signature = PHOTO_SIGNATURES.get(media_type)
-        if signature is None:
+        image_format = PHOTO_FORMATS.get(media_type)
+        if image_format is None:
             return safe_response({"reason": "unsupported_photo"}, 415)
 
         content = bytearray()
@@ -23,10 +43,12 @@ def attach_photo_routes(app, provider, *, actor, check_origin, safe_response):
             if len(content) + len(chunk) > MAX_UPLOAD_BYTES:
                 return safe_response({"reason": "photo_too_large"}, 413)
             content.extend(chunk)
-        if not content.startswith(signature):
-            return safe_response({"reason": "invalid_photo"}, 400)
+        image = bytes(content)
+        async with photo_decoder:
+            if not await run_in_threadpool(is_decodable_photo, image, image_format):
+                return safe_response({"reason": "invalid_photo"}, 400)
 
-        photo_id = await run_in_threadpool(application.upload_private_photo, principal, media_type, bytes(content))
+        photo_id = await run_in_threadpool(application.upload_private_photo, principal, media_type, image)
         response = safe_response({"photo_id": photo_id}, 201)
         response.headers["Location"] = f"/api/me/photos/{photo_id}"
         return response

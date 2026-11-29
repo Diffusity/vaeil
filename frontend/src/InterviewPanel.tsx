@@ -62,7 +62,7 @@ export function InterviewPanel({ onSessionExpired }: { onSessionExpired: () => v
       </details>}
       <form onSubmit={submit}>
         <label htmlFor="interview-answer">{interview.question}</label>
-        <textarea id="interview-answer" maxLength={2000} value={answer} onChange={e => setAnswer(e.target.value)} required />
+        <textarea id="interview-answer" maxLength={2000} value={answer} onChange={e => setAnswer(e.target.value)} disabled={busy} required />
         <button type="submit" disabled={busy || !answer.trim()}>Save answer</button>
       </form>
     </>}

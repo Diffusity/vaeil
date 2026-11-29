@@ -206,3 +206,19 @@ test('released HTML-like text stays inert in the recipient history', async ({ pa
     expect(await recipient.evaluate(() => window.messageExecuted)).toBeUndefined();
   } finally { await context.close(); }
 });
+
+test('signing out conceals the Member draft in another open tab', async ({ page }) => {
+  await signIn(page, 'browser-a');
+  const secondTab = await page.context().newPage();
+  try {
+    await secondTab.goto('/?conversation=browser-conversation');
+    const draft = secondTab.getByLabel('Message', { exact: true });
+    await draft.fill('A private unsent note in another tab.');
+    await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
+    await expect(secondTab.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
+    await expect(draft).toHaveCount(0);
+  } finally {
+    await secondTab.close();
+  }
+});

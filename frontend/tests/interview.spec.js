@@ -20,3 +20,28 @@ test('Member resumes the adaptive private interview after leaving the profile', 
   await interview.getByText('Review my transcript', { exact: true }).click();
   await expect(interview.getByText(answer, { exact: true })).toBeVisible();
 });
+
+test('saving an interview answer locks the composer until the request completes', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await page.getByLabel('Email', { exact: true }).fill('browser-a@example.invalid');
+  await page.getByLabel('Password', { exact: true }).fill('Fictional chat password');
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.getByRole('button', { name: 'Your profile', exact: true }).click();
+  const interview = page.getByRole('region', { name: 'Private interview', exact: true });
+  let finish;
+  const pending = new Promise(resolve => { finish = resolve; });
+  await page.route('**/api/me/interview/answers', async route => {
+    await pending;
+    await route.fallback();
+  });
+  const input = interview.getByRole('textbox');
+  await input.fill('I make time for close friends.');
+  await interview.getByRole('button', { name: 'Save answer' }).click();
+  try {
+    await expect(input).toBeDisabled();
+  } finally {
+    finish();
+  }
+  await expect(input).toBeEnabled();
+});
