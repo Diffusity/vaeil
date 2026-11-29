@@ -4,6 +4,7 @@ from datetime import date, datetime
 import hashlib
 import certifi
 from sqlalchemy.engine import make_url
+from sqlalchemy import LargeBinary
 from vaeil.domain.authentication import (PrincipalRecord, ApplicationRecord, Role, AdmissionStatus, AdmissionDecision, AdmissionConflictError, normalize_login_email)
 
 from sqlalchemy import UniqueConstraint, Boolean, Column, DDL, Date, ForeignKey, JSON, MetaData, String, Table, create_engine, event, delete, insert, select, update
@@ -23,6 +24,13 @@ member_preferences = Table(
     "member_preferences", metadata,
     Column("principal_id", String, ForeignKey("principals.principal_id", ondelete="CASCADE"), primary_key=True),
     Column("dating_cities", JSON, nullable=False),
+)
+private_photos = Table(
+    "private_photos", metadata,
+    Column("photo_id", String, primary_key=True),
+    Column("owner_id", String, ForeignKey("principals.principal_id", ondelete="CASCADE"), nullable=False, index=True),
+    Column("media_type", String, nullable=False),
+    Column("content", LargeBinary, nullable=False),
 )
 matches = Table(
     "matches", metadata,
@@ -140,6 +148,18 @@ def row_to_member(row) -> d.Member:
 
 
 class SqlUnitOfWork:
+    def add_private_photo(self, owner_id: str, photo_id: str, media_type: str, content: bytes) -> None:
+        self._execute(insert(private_photos).values(owner_id=owner_id, photo_id=photo_id,
+                                                    media_type=media_type, content=content))
+
+    def read_private_photo(self, owner_id: str, photo_id: str) -> tuple[str, bytes] | None:
+        photo = self._execute(select(private_photos.c.media_type, private_photos.c.content).where(
+            private_photos.c.owner_id == owner_id, private_photos.c.photo_id == photo_id,
+        )).first()
+        if photo is None:
+            return None
+        return photo.media_type, photo.content
+
     def __init__(self, connection):
         self._connection = connection
         self._failed = False

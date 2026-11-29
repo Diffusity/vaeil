@@ -142,6 +142,19 @@ class AdmissionApplication:
     def _principal(principal):
         return SessionPrincipal(principal.identity.member_id, principal.role, principal.admission)
 
+    def upload_private_photo(self, actor, media_type: str, content: bytes) -> str:
+        with self.repository.transaction() as unit:
+            self._require(unit, actor, Role.MEMBER)
+            photo_id = self.tokens.new_id()
+            unit.add_private_photo(actor.principal_id, photo_id, media_type, content)
+            unit.commit()
+            return photo_id
+
+    def read_private_photo(self, actor, photo_id: str) -> tuple[str, bytes] | None:
+        with self.repository.transaction() as unit:
+            self._require(unit, actor, Role.MEMBER)
+            return unit.read_private_photo(actor.principal_id, photo_id)
+
     def _require(self, unit, actor, role):
         principal = unit.get_principal(actor.principal_id) if isinstance(actor, SessionPrincipal) else None
         if principal is None or principal.role is not role or principal.admission is not AdmissionStatus.APPROVED:
