@@ -19,6 +19,11 @@ from vaeil.domain.repository import AuditEvent, AuditKind, MemberNotFoundError, 
 from vaeil.domain.pseudonym import validate_pseudonym_candidate
 
 metadata = MetaData()
+member_preferences = Table(
+    "member_preferences", metadata,
+    Column("principal_id", String, ForeignKey("principals.principal_id", ondelete="CASCADE"), primary_key=True),
+    Column("dating_cities", JSON, nullable=False),
+)
 matches = Table(
     "matches", metadata,
     Column("match_id", String, primary_key=True),
@@ -157,6 +162,17 @@ class SqlUnitOfWork:
         ).where(principals.c.role == Role.MEMBER.value,
                 principals.c.admission == AdmissionStatus.APPROVED.value)).mappings()
         return tuple(row_to_member(row) for row in rows)
+
+    def get_dating_cities(self, principal_id: str) -> tuple[str, ...]:
+        owner = member_preferences.c.principal_id == principal_id
+        cities = self._execute(select(member_preferences.c.dating_cities).where(owner)).scalar_one_or_none()
+        return tuple(cities or ())
+
+    def save_dating_cities(self, principal_id: str, cities: tuple[str, ...]) -> None:
+        owner = member_preferences.c.principal_id == principal_id
+        changed = self._execute(update(member_preferences).where(owner).values(dating_cities=list(cities)))
+        if not changed.rowcount:
+            self._execute(insert(member_preferences).values(principal_id=principal_id, dating_cities=list(cities)))
 
     def list_conversations(self) -> tuple[c.Conversation, ...]:
         return tuple(row_to_conversation(row) for row in self._execute(select(conversations)).mappings())

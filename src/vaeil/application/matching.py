@@ -46,6 +46,17 @@ class MatchingApplication:
             unit.commit()
         return created
 
+    def dating_cities(self, *, actor) -> tuple[str, ...]:
+        with self.repository.transaction() as unit:
+            self._require(unit, actor, Role.MEMBER)
+            return unit.get_dating_cities(actor.principal_id)
+
+    def save_dating_cities(self, *, actor, cities: tuple[str, ...]) -> None:
+        with self.repository.transaction() as unit:
+            self._require(unit, actor, Role.MEMBER)
+            unit.save_dating_cities(actor.principal_id, cities)
+            unit.commit()
+
     @staticmethod
     def _view(unit, match: Match, viewer_id: str) -> MatchView:
         index = match.participant_index(viewer_id)
