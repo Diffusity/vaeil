@@ -4,8 +4,10 @@ from datetime import date, timedelta
 import hashlib
 from vaeil.domain import Applicant, Invite, MemberIdentity, Verdict, redeem_invite, vet
 from vaeil.domain.admission import validate_application_note
+from vaeil.domain.interview import interview_view
 from vaeil.domain.authentication import (PrincipalRecord, ApplicationRecord, Role, AdmissionStatus,
-                                         AdmissionDecision, AuthenticationError, AccessDeniedError, normalize_login_email)
+                                         AdmissionDecision, AdmissionConflictError, AuthenticationError, AccessDeniedError,
+                                         normalize_login_email)
 from vaeil.domain.privacy import PrivateRecord, PrivateText
 from vaeil.domain.repository import AuditEvent, AuditKind, StoredSession, MemberNotFoundError
 from vaeil.domain.profile import ProfileDraftInput, build_profile_draft, profile_draft_payload, build_values_profile
@@ -183,6 +185,23 @@ class AdmissionApplication:
             unit.add_principal(principal)
             unit.commit()
 
+    def own_interview(self, *, actor: SessionPrincipal):
+        with self.repository.transaction() as unit:
+            self._require(unit, actor, Role.MEMBER)
+            return interview_view(unit.interview_turns(actor.principal_id))
+
+    def answer_interview(self, *, actor: SessionPrincipal, answer: str, expected_turn: int | None):
+        with self.repository.transaction() as unit:
+            self._require(unit, actor, Role.MEMBER)
+            turns = unit.interview_turns(actor.principal_id)
+            if expected_turn is not None and expected_turn != len(turns):
+                if len(turns) == expected_turn + 1 and turns[-1]["answer"] == answer:
+                    return interview_view(turns)
+                raise AdmissionConflictError("Interview changed.")
+            question = interview_view(turns)["question"]
+            unit.add_interview_turn(actor.principal_id, len(turns), question, answer)
+            unit.commit()
+        return interview_view([*turns, {"question": question, "answer": answer}])
 
     def own_profile(self, *, actor: SessionPrincipal):
         with self.repository.transaction() as unit:

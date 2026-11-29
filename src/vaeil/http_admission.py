@@ -105,6 +105,21 @@ def attach_admission_routes(app, provider, *, message_provider=None, reveal_prov
                                secure=request.url.scheme == "https" or os.environ.get("VAEIL_SECURE_COOKIES") == "1")
         return response
 
+    @app.get("/api/me/interview")
+    def interview(principal=Depends(actor), application=Depends(provider)):
+        return safe_response(application.own_interview(actor=principal))
+
+    @app.post("/api/me/interview/answers", dependencies=[Depends(check_origin)])
+    def answer_interview(body: dict = Body(...), principal=Depends(actor), application=Depends(provider)):
+        exact(body, {"answer"}, {"expected_turn"})
+        answer = body["answer"]
+        expected = body.get("expected_turn")
+        if not isinstance(answer, str) or not 1 <= len(answer.strip()) <= 2000:
+            raise HTTPException(400, detail="Invalid answer.")
+        if expected is not None and (type(expected) is not int or expected < 0):
+            raise HTTPException(400, detail="Invalid turn.")
+        return safe_response(application.answer_interview(actor=principal, answer=answer.strip(), expected_turn=expected))
+
     @app.get("/api/me/profile")
     def profile(principal=Depends(actor), application=Depends(provider)):
         return safe_response(own_payload(application.own_profile(actor=principal)))

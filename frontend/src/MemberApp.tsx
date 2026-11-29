@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ConversationPanel } from './ConversationPanel';
 import { MatchPanel } from './MatchPanel';
+import { InterviewPanel } from './InterviewPanel';
 import { ProfileForm } from './ProfileForm';
 import avatar from './assets/member/avatar.png';
 import banner from './assets/member/banner.gif';
@@ -69,6 +70,7 @@ export function MemberApp({ onSessionExpired, onSignOut, busy, error }: {
     {profileVisited && !conversationId && <div className="member-profile" hidden={view !== 'profile'}>
         <p>Your membership is approved.</p>
         <ProfileForm onSessionExpired={onSessionExpired} />
+        {view === 'profile' && <InterviewPanel onSessionExpired={onSessionExpired} />}
       </div>}
     {conversationId ? <ConversationPanel conversationId={conversationId} onUnauthorized={onSessionExpired} />
       : <div className="member-viewport" hidden={view === 'profile'}>
