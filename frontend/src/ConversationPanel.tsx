@@ -1,3 +1,4 @@
+import { draftKey, readDraft, writeDraft } from './conversationDrafts';
 import { RevealPanel } from './RevealPanel';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
@@ -47,7 +48,7 @@ function conversation(value: unknown, conversationId: string): View {
   }), attempts: data.attempts.map(value => receipt(value, conversationId)) };
 }
 
-export function ConversationPanel({ conversationId, onUnauthorized }: { conversationId: string; onUnauthorized: () => void }) {
+export function ConversationPanel({ owner, conversationId, onUnauthorized }: { owner: string; conversationId: string; onUnauthorized: () => void }) {
   const [view, setView] = useState<View | null>(null);
   const [text, setText] = useState('');
   const [confirmingBlock, setConfirmingBlock] = useState(false);
@@ -60,12 +61,18 @@ export function ConversationPanel({ conversationId, onUnauthorized }: { conversa
   const conversationPath = `/api/conversations/${encodeURIComponent(conversationId)}`;
   const path = conversationPath + '/messages';
 
+  const storageKey = draftKey(owner, conversationId);
+  const updateDraft = useCallback((value: string) => {
+    setText(value);
+    if (owner) writeDraft(storageKey, value);
+  }, [storageKey, owner]);
+
   const closeView = useCallback(() => {
     operation.current?.abort();
     setView({ blocked: true, delivered: [], attempts: [] });
-    setText(''); setRetry(null); setConfirmingBlock(false); unresolved.current = null;
+    updateDraft(''); setRetry(null); setConfirmingBlock(false); unresolved.current = null;
     setError(''); setBusy(false); setBlocking(false);
-  }, []);
+  }, [updateDraft]);
 
   const begin = () => {
     operation.current?.abort();
@@ -86,17 +93,17 @@ export function ConversationPanel({ conversationId, onUnauthorized }: { conversa
       if (!controller.signal.aborted) {
         setView(data);
         if (data.blocked) {
-          setText(''); setRetry(null); setConfirmingBlock(false); unresolved.current = null;
+          updateDraft(''); setRetry(null); setConfirmingBlock(false); unresolved.current = null;
         }
       }
     } catch { if (!controller.signal.aborted) setError('Could not refresh the Conversation. Loaded Messages may be out of date; please retry.'); }
     finally { if (!controller.signal.aborted) setBusy(false); }
-  }, [conversationId, path, onUnauthorized]);
+  }, [conversationId, path, onUnauthorized, updateDraft]);
   useEffect(() => {
-    setView(null); setRetry(null); setText(''); setConfirmingBlock(false); setBlocking(false); unresolved.current = null;
+    setView(null); setRetry(null); setText(owner ? readDraft(storageKey) : ''); setConfirmingBlock(false); setBlocking(false); unresolved.current = null;
     void load();
     return () => operation.current?.abort();
-  }, [load]);
+  }, [load, storageKey, owner]);
 
   function remember(item: Receipt) {
     setView(previous => ({ delivered: previous?.delivered || [],
@@ -124,7 +131,7 @@ export function ConversationPanel({ conversationId, onUnauthorized }: { conversa
       if (controller.signal.aborted) return;
       unresolved.current = null; remember(item);
       if (item.retry_allowed) setRetry({ message_id: item.message_id, text: body });
-      else { setText(''); setRetry(null); }
+      else { updateDraft(''); setRetry(null); }
       await load();
     } catch { if (!controller.signal.aborted) setError('Could not confirm your Message. Retry to check the same request.'); }
     finally { if (!controller.signal.aborted) setBusy(false); }
@@ -147,7 +154,7 @@ export function ConversationPanel({ conversationId, onUnauthorized }: { conversa
       const item = receipt(await response.json(), conversationId);
       if (controller.signal.aborted) return;
       remember(item);
-      setText(current => retry?.message_id === messageId && current === retry.text ? '' : current);
+      if (retry?.message_id === messageId && text === retry.text) updateDraft('');
       setRetry(current => current?.message_id === messageId ? null : current);
       await load();
     } catch { if (!controller.signal.aborted) setError('Could not submit for review. Refresh and retry.'); }
@@ -197,7 +204,7 @@ export function ConversationPanel({ conversationId, onUnauthorized }: { conversa
       </div>
       <form onSubmit={compose}>
         <label htmlFor="message-text">Message</label>
-        <textarea id="message-text" value={text} disabled={busy} onChange={event => setText(event.target.value)} />
+        <textarea id="message-text" value={text} disabled={busy} onChange={event => updateDraft(event.target.value)} />
         <p>Up to 2,000 characters after normalization. No silent truncation.</p>
         <button disabled={busy} type="submit">Send Message</button>
       </form>

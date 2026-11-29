@@ -26,8 +26,8 @@ function destination(): Destination {
   return 'home';
 }
 
-export function MemberApp({ onSessionExpired, onSignOut, busy, error }: {
-  onSessionExpired: () => void; onSignOut: () => void; busy: boolean; error: string;
+export function MemberApp({ principalId, onSessionExpired, onSignOut, busy, error }: {
+  principalId: string; onSessionExpired: () => void; onSignOut: () => void; busy: boolean; error: string;
 }) {
   const [view, setView] = useState(destination);
   const [profileVisited, setProfileVisited] = useState(view === 'profile');
@@ -70,7 +70,7 @@ export function MemberApp({ onSessionExpired, onSignOut, busy, error }: {
         <p>Your membership is approved.</p>
         <ProfileForm onSessionExpired={onSessionExpired} />
       </div>}
-    {conversationId ? <ConversationPanel conversationId={conversationId} onUnauthorized={onSessionExpired} />
+    {conversationId ? <ConversationPanel owner={principalId} conversationId={conversationId} onUnauthorized={onSessionExpired} />
       : <div className="member-viewport" hidden={view === 'profile'}>
         <div className={'member-track ' + (view === 'matches' ? 'show-matches' : '')}>
           <div className="member-home" inert={view !== 'home'}>

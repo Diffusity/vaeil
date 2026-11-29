@@ -1,9 +1,10 @@
+import { forgetDrafts } from './conversationDrafts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AdminConsole } from './AdminConsole';
 import { MemberApp } from './MemberApp';
 import type { FormEvent, ReactNode } from 'react';
 
-type Principal = { role: 'applicant' | 'member' | 'admin'; admission: 'NeedsReview' | 'Approved' | 'Rejected' };
+type Principal = { principal_id: string; role: 'applicant' | 'member' | 'admin'; admission: 'NeedsReview' | 'Approved' | 'Rejected' };
 
 function clearMemberTab() {
   if (['#home', '#matches', '#profile'].includes(window.location.hash)) {
@@ -20,7 +21,7 @@ export function AdmissionPanel({ children }: { children: ReactNode }) {
   const [principal, setPrincipal] = useState<Principal | null>(null);
 
   const sessionExpired = useCallback(() => {
-    clearMemberTab();
+    forgetDrafts(); clearMemberTab();
     authVersion.current += 1;
     setPrincipal(null); setMode(null); setMessage('Your session has expired. Please sign in again.');
   }, []);
@@ -32,7 +33,7 @@ export function AdmissionPanel({ children }: { children: ReactNode }) {
       const data = await response.json();
       if (active && version === authVersion.current && ['applicant', 'member', 'admin'].includes(data.role)
           && ['NeedsReview', 'Approved', 'Rejected'].includes(data.admission)) {
-        setPrincipal({ role: data.role, admission: data.admission });
+        setPrincipal({ principal_id: data.principal_id, role: data.role, admission: data.admission });
       }
     }).catch(() => {});
     return () => { active = false; };
@@ -67,7 +68,7 @@ export function AdmissionPanel({ children }: { children: ReactNode }) {
       } else {
         if (!['applicant', 'member', 'admin'].includes(data.role)
             || !['NeedsReview', 'Approved', 'Rejected'].includes(data.admission)) throw new Error('Invalid response');
-        setPrincipal({ role: data.role, admission: data.admission });
+        setPrincipal({ principal_id: data.principal_id, role: data.role, admission: data.admission });
       }
       form.reset(); setMode(null);
     } catch {
@@ -81,14 +82,14 @@ export function AdmissionPanel({ children }: { children: ReactNode }) {
     try {
       const response = await fetch('/api/session', { method: 'DELETE', credentials: 'same-origin' });
       if (!response.ok) throw new Error('Unavailable');
-      clearMemberTab();
+      forgetDrafts(); clearMemberTab();
       setPrincipal(null); setMessage('You are signed out.');
     } catch { setError('Could not sign out. Please try again.'); }
     finally { setBusy(false); }
   }
 
   if (principal?.role === 'member' && principal.admission === 'Approved') {
-    return <MemberApp onSessionExpired={sessionExpired} onSignOut={signOut} busy={busy} error={error} />;
+    return <MemberApp principalId={principal.principal_id} onSessionExpired={sessionExpired} onSignOut={signOut} busy={busy} error={error} />;
   }
   return <main>{children}<section aria-labelledby="membership-heading">
     <h2 id="membership-heading">Membership</h2>
