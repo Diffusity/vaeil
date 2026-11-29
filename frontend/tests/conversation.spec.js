@@ -9,6 +9,27 @@ async function signIn(page, identifier) {
   await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible();
 }
 
+test('unsent Conversation draft returns to its owner and stays private on a shared device', async ({ page }) => {
+  await signIn(page, 'browser-a');
+  const composer = page.getByLabel('Message', { exact: true });
+  const sent = [];
+  page.on('request', request => {
+    if (request.method() === 'POST' && request.url().endsWith('/messages')) sent.push(request.url());
+  });
+  const draft = 'A fictional unsent note about our museum visit.';
+  await composer.fill(draft);
+  await page.getByRole('button', { name: 'Home', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Another prompt' })).toBeVisible();
+  await page.goto('/?conversation=browser-conversation');
+  await expect(composer).toHaveValue(draft);
+  expect(sent).toEqual([]);
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
+  await signIn(page, 'browser-b');
+  await expect(composer).toBeEnabled();
+  await expect(composer).toHaveValue('');
+});
+
 test('no recipient delivery before explicit human review; release delivers exactly once through real APIs', async ({ page, browser, request }) => {
   const context = await browser.newContext({ baseURL: 'http://127.0.0.1:8765' });
   const recipient = await context.newPage();
