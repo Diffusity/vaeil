@@ -8,6 +8,7 @@ from sqlalchemy import LargeBinary
 from vaeil.domain.authentication import (PrincipalRecord, ApplicationRecord, Role, AdmissionStatus, AdmissionDecision, AdmissionConflictError, normalize_login_email)
 
 from sqlalchemy import UniqueConstraint, Boolean, Column, DDL, Date, ForeignKey, JSON, MetaData, String, Table, create_engine, event, delete, insert, select, update
+from sqlalchemy import Integer
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from vaeil import domain as d
@@ -31,6 +32,13 @@ private_photos = Table(
     Column("owner_id", String, ForeignKey("principals.principal_id", ondelete="CASCADE"), nullable=False, index=True),
     Column("media_type", String, nullable=False),
     Column("content", LargeBinary, nullable=False),
+)
+interview_turns = Table(
+    "interview_turns", metadata,
+    Column("owner_id", String, ForeignKey("principals.principal_id", ondelete="CASCADE"), primary_key=True),
+    Column("ordinal", Integer, primary_key=True),
+    Column("question", String, nullable=False),
+    Column("answer", String, nullable=False),
 )
 matches = Table(
     "matches", metadata,
@@ -175,6 +183,17 @@ class SqlUnitOfWork:
         self._connection = connection
         self._failed = False
         self._committed = False
+
+    def interview_turns(self, owner_id):
+        statement = select(interview_turns.c.question, interview_turns.c.answer).where(
+            interview_turns.c.owner_id == owner_id
+        ).order_by(interview_turns.c.ordinal)
+        return [dict(row) for row in self._execute(statement).mappings()]
+
+    def add_interview_turn(self, owner_id, ordinal, question, answer):
+        self._execute(insert(interview_turns).values(
+            owner_id=owner_id, ordinal=ordinal, question=question, answer=answer,
+        ))
 
     def add_member(self, member: d.Member) -> None:
         if self._execute(select(members.c.member_id).where(members.c.member_id == member.identity.member_id)).first():
