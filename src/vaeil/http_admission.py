@@ -141,6 +141,9 @@ def attach_admission_routes(app, provider, *, message_provider=None, reveal_prov
         application.decide_admission(actor=principal, applicant_id=applicant_id, decision=decision)
         return Response(status_code=204, headers={"Cache-Control": "no-store"})
 
+    from vaeil.http_photos import attach_photo_routes
+    attach_photo_routes(app, provider, actor=actor, check_origin=check_origin, safe_response=safe_response)
+
     if message_provider is not None:
         from vaeil.http_messaging import attach_message_routes
         attach_message_routes(app, message_provider, actor=actor, check_origin=check_origin, exact=exact, safe_response=safe_response)
