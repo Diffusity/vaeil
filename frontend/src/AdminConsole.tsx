@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 type Application = { applicant_id: string; application_note: string };
 type Message = { message_id: string; text: string; outcome: 'Withheld' | 'Escalated' };
 const reportLabels = { harassment: 'Harassment', identity_pressure: 'Identity pressure', scam: 'Scam', other: 'Other' };
-type Report = { report_id: string; conversation_id: string; reason: keyof typeof reportLabels; created_at: string };
+type Report = { report_id: string; subject: string; reason: keyof typeof reportLabels; created_at: string };
 type Queue<T> = { items: T[]; status: 'loading' | 'ready' | 'error' };
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -30,11 +30,11 @@ function messages(value: unknown): Message[] {
 function reports(value: unknown): Report[] {
   if (!record(value) || !Array.isArray(value.reports)) throw new Error('Invalid Report queue');
   return value.reports.map((row: unknown) => {
-    if (!record(row) || typeof row.report_id !== 'string' || typeof row.conversation_id !== 'string'
+    if (!record(row) || typeof row.report_id !== 'string' || (typeof row.conversation_id !== 'string' && typeof row.match_id !== 'string')
         || typeof row.reason !== 'string' || !Object.hasOwn(reportLabels, row.reason)
         || typeof row.created_at !== 'string' || !Number.isFinite(Date.parse(row.created_at))
         || row.status !== 'pending') throw new Error('Invalid Report');
-    return { report_id: row.report_id, conversation_id: row.conversation_id,
+    return { report_id: row.report_id, subject: typeof row.match_id === 'string' ? 'Match ' + row.match_id : 'Conversation ' + row.conversation_id,
       reason: row.reason as Report['reason'], created_at: row.created_at };
   });
 }
@@ -200,7 +200,7 @@ export function AdminConsole({ onSessionExpired }: { onSessionExpired: () => voi
       {!!reportQueue.items.length && <ul>{reportQueue.items.map(item => <li key={item.report_id}>
         <p>{reportLabels[item.reason]} · Pending review</p>
         <p>Report {item.report_id}</p>
-        <p>Conversation {item.conversation_id} · <time dateTime={item.created_at}>{item.created_at}</time></p>
+        <p>{item.subject} · <time dateTime={item.created_at}>{item.created_at}</time></p>
         {['approve', 'reject'].map(decision => <button key={decision} disabled={working || queuesLoading}
           onClick={() => void recordDecision('/api/admin/reports/' + encodeURIComponent(item.report_id) + '/decision', decision)}>
           {decision === 'approve' ? 'Approve' : 'Reject'}

@@ -27,8 +27,9 @@ class ReportConflictError(Exception):
 @dataclass(frozen=True, slots=True)
 class Report:
     report_id: str
-    conversation_id: str
+    conversation_id: str | None
     reporter_id: str
     reason: ReportReason
     created_at: datetime
     decision: ReportDecision | None = None
+    match_id: str | None = None

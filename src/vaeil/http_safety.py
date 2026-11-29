@@ -32,10 +32,21 @@ def attach_safety_routes(app, provider, *, actor, check_origin, exact, safe_resp
         report = safety.submit_report(actor=principal, conversation_id=conversation_id, reason=reason)
         return safe_response({"report_id": report.report_id}, 201)
 
+    @app.post("/api/me/matches/{match_id}/reports", dependencies=[Depends(check_origin)])
+    def report_match(match_id: str, body: dict = Body(...), principal=Depends(actor), safety=Depends(provider)):
+        exact(body, {"reason"})
+        try:
+            reason = ReportReason(body["reason"])
+        except (TypeError, ValueError):
+            return safe_response({"reason": "invalid_report"}, 400)
+        report = safety.submit_match_report(actor=principal, match_id=match_id, reason=reason)
+        return safe_response({"report_id": report.report_id}, 201)
+
     @app.get("/api/admin/reports")
     def queue(principal=Depends(actor), safety=Depends(provider)):
         return safe_response({"reports": [
-            dict(report_id=report.report_id, conversation_id=report.conversation_id, reason=report.reason.value,
+            dict(report_id=report.report_id, reason=report.reason.value,
+                 **({'match_id': report.match_id} if report.match_id else {'conversation_id': report.conversation_id}),
                  created_at=report.created_at.isoformat(), status="pending")
             for report in safety.pending_reports(actor=principal)
         ]})
