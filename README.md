@@ -4,6 +4,8 @@ Values-based matching with AI-assisted safety for students and young professiona
 
 This repository is the IT643 course project. The design and vocabulary live in [DESIGN.md](DESIGN.md), [UBIQUITOUS_LANGUAGE.md](UBIQUITOUS_LANGUAGE.md), and [TESTING.md](TESTING.md).
 
+Approved Members land on Home. Open Matches to review a proposal or resume a mutually accepted Conversation. The profile button opens your Values Profile. Home uses the animated Wavelength reference and respects your device’s reduced-motion setting.
+
 **Demo only — do not enter real personal details.** The T6 registration form carries the same notice. Keep this notice until a consent and deletion plan exists; Render and Neon store app data. Seed personas are fictional. Local-model outside-user stretch requires uptime and consent planning.
 
 **Live fictional demo:** [vaeil-demo.onrender.com](https://vaeil-demo.onrender.com). Healthy/outage/recovery smoke passed on 11 November. The owner confirmed password rotation on 12 November, and healthy public smoke passed again. Actual host spin-down/platform-loader capture remains pending; live RAM graphs are unavailable on Free.

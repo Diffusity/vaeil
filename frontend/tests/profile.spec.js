@@ -27,6 +27,7 @@ async function member(page, index, decision = 'approve') {
   await page.getByLabel('Password', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Continue', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible();
+  if (decision === 'approve') await page.getByRole('button', { name: 'Your profile' }).click();
   return email;
 }
 
@@ -35,6 +36,9 @@ test('admitted Member saves and reloads a private partial draft through the real
   const form = page.getByRole('form', { name: 'Your Values Profile', exact: true });
   await expect(form).toBeVisible();
   await form.getByLabel('About (optional)', { exact: true }).fill('I enjoy quiet walks.');
+  await page.getByRole('button', { name: 'Home', exact: true }).click();
+  await page.getByRole('button', { name: 'Your profile' }).click();
+  await expect(form.getByLabel('About (optional)', { exact: true })).toHaveValue('I enjoy quiet walks.');
   await form.getByRole('button', { name: 'Save profile', exact: true }).click();
   await expect(form.getByRole('status')).toHaveText('Draft saved. Complete all choices and choose a Pseudonym when you are ready.');
   const saved = await page.request.get('/api/me/profile');
@@ -238,6 +242,7 @@ for (const [offset, method] of ['GET', 'PUT'].entries()) {
       await page.getByLabel('Password', { exact: true }).fill(password);
       await page.getByRole('button', { name: 'Continue', exact: true }).click();
       const newForm = page.getByRole('form', { name: 'Your Values Profile', exact: true });
+      await page.getByRole('button', { name: 'Your profile' }).click();
       await expect(newForm).toBeVisible();
       release(); await handled;
       // Let the delayed fetch callback and its React update run before asserting.

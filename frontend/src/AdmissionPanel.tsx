@@ -1,24 +1,50 @@
+import { forgetDrafts } from './conversationDrafts';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ProfileForm } from './ProfileForm';
 import { AdminConsole } from './AdminConsole';
-import { MatchPanel } from './MatchPanel';
-import { ConversationPanel } from './ConversationPanel';
-import type { FormEvent } from 'react';
+import { MemberApp } from './MemberApp';
+import type { FormEvent, ReactNode } from 'react';
 
-type Principal = { role: 'applicant' | 'member' | 'admin'; admission: 'NeedsReview' | 'Approved' | 'Rejected' };
+type Principal = { principal_id: string; role: 'applicant' | 'member' | 'admin'; admission: 'NeedsReview' | 'Approved' | 'Rejected' };
 
-export function AdmissionPanel() {
+function clearMemberTab() {
+  if (['#home', '#matches', '#profile'].includes(window.location.hash)) {
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+  }
+}
+
+export function AdmissionPanel({ children }: { children: ReactNode }) {
   const [mode, setMode] = useState<'apply' | 'login' | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const authVersion = useRef(0);
+  const sessionChannel = useRef<BroadcastChannel | null>(null);
   const [principal, setPrincipal] = useState<Principal | null>(null);
 
-  const sessionExpired = useCallback(() => {
+  const clearSession = useCallback((notice: string) => {
+    forgetDrafts();
+    clearMemberTab();
     authVersion.current += 1;
-    setPrincipal(null); setMode(null); setMessage('Your session has expired. Please sign in again.');
+    setPrincipal(null);
+    setMode(null);
+    setError('');
+    setMessage(notice);
   }, []);
+  const sessionExpired = useCallback(() => {
+    clearSession('Your session has expired. Please sign in again.');
+  }, [clearSession]);
+  useEffect(() => {
+    if (typeof BroadcastChannel === 'undefined') return;
+    const channel = new BroadcastChannel('vaeil-session');
+    sessionChannel.current = channel;
+    channel.onmessage = event => {
+      if (event.data === 'signed-out') clearSession('You are signed out.');
+    };
+    return () => {
+      sessionChannel.current = null;
+      channel.close();
+    };
+  }, [clearSession]);
   useEffect(() => {
     let active = true;
     const version = authVersion.current;
@@ -27,12 +53,11 @@ export function AdmissionPanel() {
       const data = await response.json();
       if (active && version === authVersion.current && ['applicant', 'member', 'admin'].includes(data.role)
           && ['NeedsReview', 'Approved', 'Rejected'].includes(data.admission)) {
-        setPrincipal({ role: data.role, admission: data.admission });
+        setPrincipal({ principal_id: data.principal_id, role: data.role, admission: data.admission });
       }
     }).catch(() => {});
     return () => { active = false; };
   }, []);
-  const conversationId = new URLSearchParams(window.location.search).get('conversation');
 
   function select(next: 'apply' | 'login') {
     authVersion.current += 1;
@@ -41,7 +66,7 @@ export function AdmissionPanel() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    authVersion.current += 1;
+    const version = ++authVersion.current;
     const form = event.currentTarget;
     const body = Object.fromEntries(new FormData(form));
     setBusy(true); setError(''); setMessage('');
@@ -51,6 +76,7 @@ export function AdmissionPanel() {
         body: JSON.stringify(mode === 'apply' ? { ...body, phone: body.phone || null } : body),
       });
       const data = await response.json();
+      if (version !== authVersion.current) return;
       if (!response.ok) {
         setError(data.reason === 'invalid_note' ? 'Remove contact details or rephrase your application note.'
           : data.reason === 'invalid_credentials' ? 'Could not sign in. Check your details and try again.'
@@ -63,11 +89,11 @@ export function AdmissionPanel() {
       } else {
         if (!['applicant', 'member', 'admin'].includes(data.role)
             || !['NeedsReview', 'Approved', 'Rejected'].includes(data.admission)) throw new Error('Invalid response');
-        setPrincipal({ role: data.role, admission: data.admission });
+        setPrincipal({ principal_id: data.principal_id, role: data.role, admission: data.admission });
       }
       form.reset(); setMode(null);
     } catch {
-      setError('The service is unavailable. Please try again.');
+      if (version === authVersion.current) setError('The service is unavailable. Please try again.');
     } finally { setBusy(false); }
   }
 
@@ -77,12 +103,16 @@ export function AdmissionPanel() {
     try {
       const response = await fetch('/api/session', { method: 'DELETE', credentials: 'same-origin' });
       if (!response.ok) throw new Error('Unavailable');
-      setPrincipal(null); setMessage('You are signed out.');
+      clearSession('You are signed out.');
+      sessionChannel.current?.postMessage('signed-out');
     } catch { setError('Could not sign out. Please try again.'); }
     finally { setBusy(false); }
   }
 
-  return <section aria-labelledby="membership-heading">
+  if (principal?.role === 'member' && principal.admission === 'Approved') {
+    return <MemberApp principalId={principal.principal_id} onSessionExpired={sessionExpired} onSignOut={signOut} busy={busy} error={error} />;
+  }
+  return <main>{children}<section aria-labelledby="membership-heading">
     <h2 id="membership-heading">Membership</h2>
     {principal ? <>
       <p>{principal.admission === 'NeedsReview' ? 'Your application is under review.'
@@ -93,12 +123,6 @@ export function AdmissionPanel() {
       <button onClick={() => select('login')} disabled={busy}>Sign in</button>
     </nav>}
     {principal?.role === 'admin' && principal.admission === 'Approved' && <AdminConsole onSessionExpired={sessionExpired} />}
-    {principal?.role === 'member' && principal.admission === 'Approved' && <>
-      <ProfileForm onSessionExpired={sessionExpired} />
-      <MatchPanel onSessionExpired={sessionExpired} />
-    </>}
-    {principal?.role === 'member' && principal.admission === 'Approved' && conversationId
-      && <ConversationPanel conversationId={conversationId} onUnauthorized={sessionExpired} />}
     {mode && <form onSubmit={submit}>
       {mode === 'apply' && <>
         <p>Demo only — use fictional details.</p>
@@ -119,5 +143,5 @@ export function AdmissionPanel() {
     {busy && <p role="status">Checking your request…</p>}
     {message && <p>{message}</p>}
     {error && <p role="alert">{error}</p>}
-  </section>;
+  </section><footer>Values-based matching · human admission review</footer></main>;
 }

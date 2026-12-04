@@ -4,9 +4,11 @@ from datetime import date, datetime
 import hashlib
 import certifi
 from sqlalchemy.engine import make_url
+from sqlalchemy import LargeBinary
 from vaeil.domain.authentication import (PrincipalRecord, ApplicationRecord, Role, AdmissionStatus, AdmissionDecision, AdmissionConflictError, normalize_login_email)
 
 from sqlalchemy import UniqueConstraint, Boolean, Column, DDL, Date, ForeignKey, JSON, MetaData, String, Table, create_engine, event, delete, insert, select, update
+from sqlalchemy import Integer
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from vaeil import domain as d
@@ -19,6 +21,25 @@ from vaeil.domain.repository import AuditEvent, AuditKind, MemberNotFoundError, 
 from vaeil.domain.pseudonym import validate_pseudonym_candidate
 
 metadata = MetaData()
+member_preferences = Table(
+    "member_preferences", metadata,
+    Column("principal_id", String, ForeignKey("principals.principal_id", ondelete="CASCADE"), primary_key=True),
+    Column("dating_cities", JSON, nullable=False),
+)
+private_photos = Table(
+    "private_photos", metadata,
+    Column("photo_id", String, primary_key=True),
+    Column("owner_id", String, ForeignKey("principals.principal_id", ondelete="CASCADE"), nullable=False, index=True),
+    Column("media_type", String, nullable=False),
+    Column("content", LargeBinary, nullable=False),
+)
+interview_turns = Table(
+    "interview_turns", metadata,
+    Column("owner_id", String, ForeignKey("principals.principal_id", ondelete="CASCADE"), primary_key=True),
+    Column("ordinal", Integer, primary_key=True),
+    Column("question", String, nullable=False),
+    Column("answer", String, nullable=False),
+)
 matches = Table(
     "matches", metadata,
     Column("match_id", String, primary_key=True),
@@ -28,6 +49,10 @@ matches = Table(
     Column("second_decision", String),
     Column("conversation_id", String, ForeignKey("conversations.conversation_id"), unique=True),
     UniqueConstraint("first_id", "second_id", name="match_unordered_pair"),
+)
+match_blocks = Table(
+    "match_blocks", metadata,
+    Column("match_id", String, ForeignKey("matches.match_id"), primary_key=True),
 )
 members = Table(
     "members", metadata,
@@ -59,6 +84,17 @@ reports = Table(
     Column("created_at", String, nullable=False),
     Column("decision", String),
     UniqueConstraint("conversation_id", "reporter_id", name="report_conversation_reporter"),
+)
+
+match_reports = Table(
+    "match_reports", metadata,
+    Column("report_id", String, primary_key=True),
+    Column("match_id", String, ForeignKey("matches.match_id"), nullable=False),
+    Column("reporter_id", String, ForeignKey("members.member_id"), nullable=False),
+    Column("reason", String, nullable=False),
+    Column("created_at", String, nullable=False),
+    Column("decision", String),
+    UniqueConstraint("match_id", "reporter_id", name="report_match_reporter"),
 )
 
 audit_events = Table(
@@ -135,10 +171,33 @@ def row_to_member(row) -> d.Member:
 
 
 class SqlUnitOfWork:
+    def add_private_photo(self, owner_id: str, photo_id: str, media_type: str, content: bytes) -> None:
+        self._execute(insert(private_photos).values(owner_id=owner_id, photo_id=photo_id,
+                                                    media_type=media_type, content=content))
+
+    def read_private_photo(self, owner_id: str, photo_id: str) -> tuple[str, bytes] | None:
+        photo = self._execute(select(private_photos.c.media_type, private_photos.c.content).where(
+            private_photos.c.owner_id == owner_id, private_photos.c.photo_id == photo_id,
+        )).first()
+        if photo is None:
+            return None
+        return photo.media_type, photo.content
+
     def __init__(self, connection):
         self._connection = connection
         self._failed = False
         self._committed = False
+
+    def interview_turns(self, owner_id):
+        statement = select(interview_turns.c.question, interview_turns.c.answer).where(
+            interview_turns.c.owner_id == owner_id
+        ).order_by(interview_turns.c.ordinal)
+        return [dict(row) for row in self._execute(statement).mappings()]
+
+    def add_interview_turn(self, owner_id, ordinal, question, answer):
+        self._execute(insert(interview_turns).values(
+            owner_id=owner_id, ordinal=ordinal, question=question, answer=answer,
+        ))
 
     def add_member(self, member: d.Member) -> None:
         if self._execute(select(members.c.member_id).where(members.c.member_id == member.identity.member_id)).first():
@@ -158,6 +217,17 @@ class SqlUnitOfWork:
                 principals.c.admission == AdmissionStatus.APPROVED.value)).mappings()
         return tuple(row_to_member(row) for row in rows)
 
+    def get_dating_cities(self, principal_id: str) -> tuple[str, ...]:
+        owner = member_preferences.c.principal_id == principal_id
+        cities = self._execute(select(member_preferences.c.dating_cities).where(owner)).scalar_one_or_none()
+        return tuple(cities or ())
+
+    def save_dating_cities(self, principal_id: str, cities: tuple[str, ...]) -> None:
+        owner = member_preferences.c.principal_id == principal_id
+        changed = self._execute(update(member_preferences).where(owner).values(dating_cities=list(cities)))
+        if not changed.rowcount:
+            self._execute(insert(member_preferences).values(principal_id=principal_id, dating_cities=list(cities)))
+
     def list_conversations(self) -> tuple[c.Conversation, ...]:
         return tuple(row_to_conversation(row) for row in self._execute(select(conversations)).mappings())
 
@@ -173,6 +243,15 @@ class SqlUnitOfWork:
         if match is None:
             raise MatchNotFoundError("Match not found.")
         return match
+
+    def is_match_blocked(self, match_id: str) -> bool:
+        return self._execute(select(match_blocks.c.match_id).where(match_blocks.c.match_id == match_id)).first() is not None
+
+    def list_blocked_match_ids(self) -> frozenset[str]:
+        return frozenset(self._execute(select(match_blocks.c.match_id)).scalars())
+
+    def block_match(self, match_id: str) -> None:
+        self._execute(insert(match_blocks).values(match_id=match_id))
 
     def _read_matches(self, statement):
         for row in self._execute(statement.order_by(matches.c.match_id)).mappings():
@@ -305,31 +384,46 @@ class SqlUnitOfWork:
     @staticmethod
     def _report_from_row(row) -> Report:
         decision = None if row["decision"] is None else ReportDecision(row["decision"])
-        return Report(row["report_id"], row["conversation_id"], row["reporter_id"], ReportReason(row["reason"]),
-                      datetime.fromisoformat(row["created_at"]), decision)
+        return Report(row["report_id"], row.get("conversation_id"), row["reporter_id"], ReportReason(row["reason"]),
+                      datetime.fromisoformat(row["created_at"]), decision, row.get("match_id"))
 
     def find_report(self, conversation_id, reporter_id):
         row = self._execute(select(reports).where(reports.c.conversation_id == conversation_id,
                                                    reports.c.reporter_id == reporter_id)).mappings().one_or_none()
         return None if row is None else self._report_from_row(row)
 
+    def find_match_report(self, match_id, reporter_id):
+        row = self._execute(select(match_reports).where(match_reports.c.match_id == match_id,
+            match_reports.c.reporter_id == reporter_id)).mappings().one_or_none()
+        return None if row is None else self._report_from_row(row)
+
     def add_report(self, report: Report):
-        self._execute(insert(reports).values(report_id=report.report_id, conversation_id=report.conversation_id,
-            reporter_id=report.reporter_id, reason=report.reason.value, created_at=report.created_at.isoformat()))
+        table, subject = ((match_reports, {"match_id": report.match_id}) if report.match_id is not None
+                          else (reports, {"conversation_id": report.conversation_id}))
+        self._execute(insert(table).values(**subject, report_id=report.report_id, reporter_id=report.reporter_id,
+            reason=report.reason.value, created_at=report.created_at.isoformat()))
+
+    @staticmethod
+    def _report_table(report_id):
+        return match_reports if report_id.startswith("proposal-") else reports
 
     def get_report(self, report_id: str) -> Report:
-        row = self._execute(select(reports).where(reports.c.report_id == report_id)).mappings().one_or_none()
+        table = self._report_table(report_id)
+        row = self._execute(select(table).where(table.c.report_id == report_id)).mappings().one_or_none()
         if row is None:
             raise ReportNotFoundError("Report not found.")
         return self._report_from_row(row)
 
     def list_pending_reports(self):
-        rows = self._execute(select(reports).where(reports.c.decision.is_(None)).order_by(
-            reports.c.created_at, reports.c.report_id)).mappings()
-        return tuple(self._report_from_row(row) for row in rows)
+        pending = []
+        for table in (reports, match_reports):
+            rows = self._execute(select(table).where(table.c.decision.is_(None))).mappings()
+            pending.extend(self._report_from_row(row) for row in rows)
+        return tuple(sorted(pending, key=lambda report: (report.created_at, report.report_id)))
 
     def set_report_decision(self, report_id: str, decision: ReportDecision):
-        self._execute(update(reports).where(reports.c.report_id == report_id).values(decision=decision.value))
+        table = self._report_table(report_id)
+        self._execute(update(table).where(table.c.report_id == report_id).values(decision=decision.value))
 
     def append_audit(self, event: AuditEvent) -> None:
         if not isinstance(event, AuditEvent):
@@ -471,10 +565,19 @@ class SqlUnitOfWork:
             self._reserve_message_review(message)
         self._execute(update(messages).where(messages.c.message_id == message.message_id).values(**message_to_row(message)))
 
-    def list_delivered_messages(self, conversation_id):
-        rows = self._execute(select(messages).where(messages.c.conversation_id == conversation_id,
-            messages.c.outcome != m.MessageOutcome.WITHHELD.value).order_by(messages.c.delivered_at, messages.c.message_id)).mappings()
-        return tuple(row_to_message(row) for row in rows)
+    def list_delivered_messages(self, conversation_id, *, limit=None, before=None):
+        delivered = select(messages).where(messages.c.conversation_id == conversation_id,
+                                           messages.c.outcome != m.MessageOutcome.WITHHELD.value)
+        if before is not None:
+            anchor = self._execute(delivered.with_only_columns(messages.c.delivered_at)
+                                   .where(messages.c.message_id == before)).scalar_one_or_none()
+            if anchor is None:
+                raise m.MessageNotFoundError("Message not found.")
+            delivered = delivered.where((messages.c.delivered_at < anchor) |
+                                        ((messages.c.delivered_at == anchor) & (messages.c.message_id < before)))
+        newest_first = delivered.order_by(messages.c.delivered_at.desc(), messages.c.message_id.desc())
+        rows = self._execute(newest_first.limit(limit)).mappings()
+        return tuple(reversed([row_to_message(row) for row in rows]))
 
     def list_sender_messages(self, conversation_id, sender_id):
         rows = self._execute(select(messages).where(messages.c.conversation_id == conversation_id,

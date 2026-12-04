@@ -135,12 +135,13 @@ class MessageApplication:
                 self._event(unit, AuditKind.IDENTIFIER_ESCALATED, finished, actor.principal_id, reasons=finished.assessment.identifier_reasons)
             unit.commit()
 
-    def read_conversation(self, *, actor, conversation_id):
+    def read_conversation(self, *, actor, conversation_id, limit=None, before=None):
         with self.repository.transaction() as unit:
             conversation = self._pair(unit, actor, conversation_id)
             if conversation.blocked:
                 return ConversationMessagesView(conversation_id, (), (), blocked=True)
-            delivered = tuple(DeliveredMessageView(message) for message in unit.list_delivered_messages(conversation_id))
+            delivered = tuple(DeliveredMessageView(message) for message in
+                              unit.list_delivered_messages(conversation_id, limit=limit, before=before))
             attempts = tuple(self._receipt(message, processing=unit.message_is_processing(message.message_id),
                 open_for_chat=conversation.open_for_chat,
                 review_locked=unit.review_text_exists(conversation_id, actor.principal_id, message.text_digest)) for message in unit.list_sender_messages(conversation_id, actor.principal_id))

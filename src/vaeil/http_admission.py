@@ -105,6 +105,21 @@ def attach_admission_routes(app, provider, *, message_provider=None, reveal_prov
                                secure=request.url.scheme == "https" or os.environ.get("VAEIL_SECURE_COOKIES") == "1")
         return response
 
+    @app.get("/api/me/interview")
+    def interview(principal=Depends(actor), application=Depends(provider)):
+        return safe_response(application.own_interview(actor=principal))
+
+    @app.post("/api/me/interview/answers", dependencies=[Depends(check_origin)])
+    def answer_interview(body: dict = Body(...), principal=Depends(actor), application=Depends(provider)):
+        exact(body, {"answer"}, {"expected_turn"})
+        answer = body["answer"]
+        expected = body.get("expected_turn")
+        if not isinstance(answer, str) or not 1 <= len(answer.strip()) <= 2000:
+            raise HTTPException(400, detail="Invalid answer.")
+        if expected is not None and (type(expected) is not int or expected < 0):
+            raise HTTPException(400, detail="Invalid turn.")
+        return safe_response(application.answer_interview(actor=principal, answer=answer.strip(), expected_turn=expected))
+
     @app.get("/api/me/profile")
     def profile(principal=Depends(actor), application=Depends(provider)):
         return safe_response(own_payload(application.own_profile(actor=principal)))
@@ -140,6 +155,9 @@ def attach_admission_routes(app, provider, *, message_provider=None, reveal_prov
             raise HTTPException(400, detail="Invalid decision.") from None
         application.decide_admission(actor=principal, applicant_id=applicant_id, decision=decision)
         return Response(status_code=204, headers={"Cache-Control": "no-store"})
+
+    from vaeil.http_photos import attach_photo_routes
+    attach_photo_routes(app, provider, actor=actor, check_origin=check_origin, safe_response=safe_response)
 
     if message_provider is not None:
         from vaeil.http_messaging import attach_message_routes

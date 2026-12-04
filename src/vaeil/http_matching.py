@@ -32,6 +32,22 @@ def attach_matching_routes(app, provider, *, actor, check_origin, exact, safe_re
     def matches(principal=Depends(actor), matching=Depends(provider)):
         return safe_response({"matches": [match_payload(view) for view in matching.read_matches(actor=principal)]})
 
+    @app.get("/api/me/preferences")
+    def preferences(principal=Depends(actor), matching=Depends(provider)):
+        return safe_response({"dating_cities": list(matching.dating_cities(actor=principal))})
+
+    @app.put("/api/me/preferences", dependencies=[Depends(check_origin)])
+    def save_preferences(body: dict = Body(...), principal=Depends(actor), matching=Depends(provider)):
+        exact(body, {"dating_cities"})
+        cities = body["dating_cities"]
+        if not isinstance(cities, list) or any(
+            not isinstance(city, str) or not city.strip() or not city.isprintable() for city in cities
+        ):
+            raise HTTPException(400, detail="Invalid dating cities.")
+        normalized = tuple(dict.fromkeys(city.strip() for city in cities))
+        matching.save_dating_cities(actor=principal, cities=normalized)
+        return safe_response({"dating_cities": list(normalized)})
+
     @app.post("/api/me/matches/{match_id}/decision", dependencies=[Depends(check_origin)])
     def decide(match_id: str, body: dict = Body(...), principal=Depends(actor), matching=Depends(provider)):
         exact(body, {"decision"})
