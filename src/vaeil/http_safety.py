@@ -32,6 +32,12 @@ def attach_safety_routes(app, provider, *, actor, check_origin, exact, safe_resp
         report = safety.submit_report(actor=principal, conversation_id=conversation_id, reason=reason)
         return safe_response({"report_id": report.report_id}, 201)
 
+    @app.post("/api/me/matches/{match_id}/block", dependencies=[Depends(check_origin)])
+    def block_match(match_id: str, body: dict = Body(default={}), principal=Depends(actor), safety=Depends(provider)):
+        exact(body, set())
+        safety.block_match(actor=principal, match_id=match_id)
+        return safe_response({"match_id": match_id, "blocked": True})
+
     @app.post("/api/me/matches/{match_id}/reports", dependencies=[Depends(check_origin)])
     def report_match(match_id: str, body: dict = Body(...), principal=Depends(actor), safety=Depends(provider)):
         exact(body, {"reason"})

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { singleChoices } from './ProfileForm';
 
 type Choice = 'accept' | 'decline';
+type MatchAction = { decision: Choice } | { reason: string } | Record<string, never>;
 type Match = {
   match_id: string; state: 'pending' | 'accepted' | 'declined'; decision: Choice | null;
   partner: { pseudonym: string; values_profile: Record<string, string | string[]> };
@@ -45,34 +46,55 @@ export function MatchPanel({ active, onSessionExpired }: { active: boolean; onSe
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [safetyAction, setSafetyAction] = useState<'report' | 'block' | null>(null);
+  const [reason, setReason] = useState('');
+  const [reported, setReported] = useState<ReadonlySet<string>>(new Set());
   const sheet = useRef<HTMLDialogElement>(null);
   const selected = matches?.find(match => match.match_id === selectedId);
   const scope = useRef<AbortController | null>(null);
   const locked = useRef(false);
 
-  const run = useCallback(async (path: string, decision?: Choice) => {
+  const run = useCallback(async (path: string, action?: MatchAction) => {
     const signal = scope.current?.signal;
     if (!signal || signal.aborted || locked.current) return;
     locked.current = true;
     setBusy(true); setError('');
     try {
       const response = await fetch(path, { credentials: 'same-origin', signal,
-        ...(decision === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ decision }) }) });
+        ...(action === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(action) }) });
       if (signal.aborted) return;
       if (response.status === 401 || response.status === 403) { onSessionExpired(); return; }
+      if (action && 'reason' in action && response.status === 409) {
+        const conflict: unknown = await response.json();
+        if (signal.aborted) return;
+        if (object(conflict) && conflict.reason === 'report_conflict') {
+          setError('This proposal is closed or already reported. Refresh Matches for its current status.');
+          return;
+        }
+      }
       if (!response.ok) throw new Error('Match request refused');
       const payload: unknown = await response.json();
       if (signal.aborted) return;
-      if (decision === undefined) {
+      if (action === undefined) {
         if (!object(payload) || !Array.isArray(payload.matches)) throw new Error('Invalid Matches');
         setMatches(payload.matches.map(readMatch));
-      } else {
+      } else if ('decision' in action) {
         const changed = readMatch(payload);
         const expected = path.split('/').at(-2);
-        if (encodeURIComponent(changed.match_id) !== expected || changed.decision !== decision) throw new Error('Invalid decision response');
+        if (encodeURIComponent(changed.match_id) !== expected || changed.decision !== action.decision) throw new Error('Invalid decision response');
         setMatches(current => current?.map(item => item.match_id === changed.match_id ? changed : item) ?? null);
         if (sheet.current?.dataset.matchId === changed.match_id) sheet.current.close();
+      } else if ('reason' in action) {
+        if (!object(payload) || typeof payload.report_id !== 'string') throw new Error('Invalid Report receipt');
+        const matchId = decodeURIComponent(path.split('/').at(-2) ?? '');
+        setReported(current => new Set([...current, matchId]));
+        setSafetyAction(null);
+      } else {
+        if (!object(payload) || payload.blocked !== true || typeof payload.match_id !== 'string'
+            || encodeURIComponent(payload.match_id) !== path.split('/').at(-2)) throw new Error('Invalid Block receipt');
+        setMatches(current => current?.filter(item => item.match_id !== payload.match_id) ?? null);
+        sheet.current?.close();
       }
     } catch {
       if (!signal.aborted) setError('Could not confirm the Match request. Refresh Matches and try again.');
@@ -104,6 +126,9 @@ export function MatchPanel({ active, onSessionExpired }: { active: boolean; onSe
       <h4><button className="match-row" aria-disabled={busy} aria-label={'View Match with ' + item.partner.pseudonym}
         onClick={() => {
           if (busy) return;
+          setSafetyAction(null);
+          setReason('');
+          setError('');
           setSelectedId(item.match_id);
           sheet.current?.showModal();
         }}><span>{item.partner.pseudonym}</span><span aria-hidden="true">›</span></button></h4>
@@ -122,12 +147,43 @@ export function MatchPanel({ active, onSessionExpired }: { active: boolean; onSe
           <button className="sheet-close" aria-label="Close Match details" autoFocus onClick={() => sheet.current?.close()}>×</button>
         </header>
         {selected && <>
+          {selected.state === 'pending' && <div className="match-safety">
+            {reported.has(selected.match_id) && <p role="status">Report sent.</p>}
+            {safetyAction === null && <>
+              {!reported.has(selected.match_id) && <button disabled={busy} onClick={() => setSafetyAction('report')}>Report Match</button>}
+              <button disabled={busy} onClick={() => setSafetyAction('block')}>Block Match</button>
+            </>}
+            {safetyAction === 'report' && <form onSubmit={event => {
+              event.preventDefault();
+              void run('/api/me/matches/' + encodeURIComponent(selected.match_id) + '/reports', { reason });
+            }}>
+              <label>Report reason<select required value={reason} onChange={event => setReason(event.target.value)}>
+                <option value="">Choose a reason</option>
+                <option value="harassment">Harassment</option>
+                <option value="identity_pressure">Pressure to share identity</option>
+                <option value="scam">Scam</option>
+                <option value="other">Other</option>
+              </select></label>
+              <div className="sheet-actions">
+                <button type="button" disabled={busy} onClick={() => setSafetyAction(null)}>Cancel</button>
+                <button type="submit" disabled={busy || !reason}>Send Report</button>
+              </div>
+            </form>}
+            {safetyAction === 'block' && <>
+              <p>This closes the Match and prevents future proposals between you.</p>
+              <div className="sheet-actions">
+                <button disabled={busy} onClick={() => setSafetyAction(null)}>Cancel</button>
+                <button disabled={busy} onClick={() =>
+                  void run('/api/me/matches/' + encodeURIComponent(selected.match_id) + '/block', {})}>Confirm Block</button>
+              </div>
+            </>}
+          </div>}
           <dl>{Object.entries(selected.partner.values_profile).filter(([, value]) => value.length > 0).map(([label, value]) =>
             <div key={label}><dt>{label}</dt><dd>{Array.isArray(value) ? value.join(', ') : value}</dd></div>)}</dl>
           {error && <p role="alert">{error}</p>}
-          {selected.state === 'pending' && !selected.decision && <div className="sheet-actions">
+          {selected.state === 'pending' && !selected.decision && safetyAction === null && <div className="sheet-actions">
             {(['decline', 'accept'] as const).map(choice => <button key={choice} disabled={busy} onClick={() =>
-              void run('/api/me/matches/' + encodeURIComponent(selected.match_id) + '/decision', choice)}>
+              void run('/api/me/matches/' + encodeURIComponent(selected.match_id) + '/decision', { decision: choice })}>
               {choice === 'accept' ? 'Accept Match' : 'Decline Match'}
             </button>)}
           </div>}

@@ -10,7 +10,8 @@ async function login(page, name, password) {
 }
 
 test('Admin proposes one Match, and only mutual acceptance opens a Conversation', async ({ page, browser }) => {
-  const left = await browser.newPage({ baseURL: 'http://127.0.0.1:8765' });
+  const leftContext = await browser.newContext({ baseURL: 'http://127.0.0.1:8765' });
+  const left = await leftContext.newPage();
   const right = await browser.newPage({ baseURL: 'http://127.0.0.1:8765' });
   try {
     await login(page, 'browser.admin', 'Fictional admin password');
@@ -31,6 +32,10 @@ test('Admin proposes one Match, and only mutual acceptance opens a Conversation'
     await expect(sheet.getByText('<b>Quiet afternoons.</b>', { exact: true })).toBeVisible();
     await expect(sheet.locator('b')).toHaveCount(0);
     await expect(sheet).not.toContainText(/FictionalOrchard|matching-b@example\.invalid|2000-01-01/);
+    await sheet.getByRole('button', { name: 'Report Match' }).click();
+    await sheet.getByLabel('Report reason').selectOption('scam');
+    await sheet.getByRole('button', { name: 'Send Report' }).click();
+    await expect(sheet.getByRole('status')).toHaveText('Report sent.');
     await left.keyboard.press('Escape');
     await expect(sheet).toBeHidden();
     await expect(openDetails).toBeFocused();
@@ -43,6 +48,10 @@ test('Admin proposes one Match, and only mutual acceptance opens a Conversation'
     await left.getByRole('button', { name: 'Matches', exact: true }).click();
     await expect(leftMatches.getByText('Waiting for the other Member.')).toBeVisible();
     await expect(leftMatches.getByRole('link', { name: 'Open Conversation' })).toHaveCount(0);
+    const stale = await left.context().newPage();
+    await stale.goto('/#matches');
+    await stale.getByRole('button', { name: 'View Match with Watchtower' }).click();
+    const staleSheet = stale.getByRole('dialog', { name: 'Watchtower' });
     await rightMatches.getByRole('button', { name: 'View Match with Horizon' }).click();
     await right.getByRole('dialog', { name: 'Horizon' }).getByRole('button', { name: 'Accept Match' }).click();
     const rightLink = rightMatches.getByRole('link', { name: 'Open Conversation' });
@@ -52,7 +61,12 @@ test('Admin proposes one Match, and only mutual acceptance opens a Conversation'
     await expect(leftLink).toHaveAttribute('href', await rightLink.getAttribute('href'));
     await leftLink.click();
     await expect(left.getByRole('region', { name: 'Conversation', exact: true })).toBeVisible();
-  } finally { await left.close(); await right.close(); }
+    await staleSheet.getByRole('button', { name: 'Block Match' }).click();
+    await staleSheet.getByRole('button', { name: 'Confirm Block' }).click();
+    await expect(stale.getByText('No Matches yet.')).toBeVisible();
+    await rightMatches.getByRole('button', { name: 'Refresh Matches' }).click();
+    await expect(rightMatches.getByText('No Matches yet.')).toBeVisible();
+  } finally { await leftContext.close(); await right.close(); }
 });
 
 test('a delayed Matches session error cannot sign out a newer Member', async ({ page }) => {

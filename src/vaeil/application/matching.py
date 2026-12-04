@@ -34,9 +34,12 @@ class MatchingApplication:
             profiles = {member.identity.member_id: member.values_profile for member in unit.list_matching_members()}
             conversations = unit.list_conversations()
             matches = unit.list_matches()
+            blocked_ids = unit.list_blocked_match_ids()
             excluded = {frozenset(item.participant_ids) for item in (*conversations, *matches)}
             unavailable = {member_id for pair in conversations if pair.active for member_id in pair.participant_ids}
-            unavailable.update(member_id for match in matches if match.state == "pending" for member_id in match.participant_ids)
+            unavailable.update(member_id for match in matches
+                               if match.state == "pending" and match.match_id not in blocked_ids
+                               for member_id in match.participant_ids)
             created = 0
             for pair in rank_pairs(profiles, excluded_pairs=excluded, unavailable_ids=unavailable):
                 if unavailable.isdisjoint(pair.participant_ids):
@@ -67,13 +70,18 @@ class MatchingApplication:
     def read_matches(self, *, actor) -> tuple[MatchView, ...]:
         with self.repository.transaction() as unit:
             self._require(unit, actor, Role.MEMBER)
+            blocked_ids = unit.list_blocked_match_ids()
             return tuple(self._view(unit, match, actor.principal_id)
-                         for match in unit.list_member_matches(actor.principal_id))
+                         for match in unit.list_member_matches(actor.principal_id)
+                         if match.match_id not in blocked_ids)
 
     def decide_match(self, *, actor, match_id: str, decision: MatchDecision) -> MatchView:
         with self.repository.transaction() as unit:
             self._require(unit, actor, Role.MEMBER)
             previous = unit.get_match(match_id)
+            previous.participant_index(actor.principal_id)
+            if unit.is_match_blocked(match_id):
+                raise MatchConflictError("This Match is closed.")
             match = previous.record_decision(actor.principal_id, decision)
             if match is previous:
                 return self._view(unit, match, actor.principal_id)

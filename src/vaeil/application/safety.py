@@ -2,6 +2,7 @@
 from vaeil.application.admission import SessionPrincipal
 from vaeil.domain.authentication import AccessDeniedError, AdmissionStatus, Role
 from vaeil.domain.conversation import ConversationNotFoundError, block_conversation
+from vaeil.domain.matching import MatchConflictError
 from vaeil.domain.repository import AuditEvent, AuditKind
 from vaeil.domain.safety import Report, ReportConflictError, ReportDecision, ReportReason
 
@@ -29,13 +30,34 @@ class SafetyApplication:
     def block_conversation(self, *, actor, conversation_id):
         with self.repository.transaction() as unit:
             current = self._pair(unit, actor, conversation_id)
-            if current.blocked:
-                return current
-            blocked = block_conversation(current, actor_id=actor.principal_id)
-            unit.store_conversation(blocked)
-            self._audit(unit, actor, conversation_id, AuditKind.CONVERSATION_BLOCKED, self.clock.now())
+            blocked = self._block_conversation(unit, actor, current)
             unit.commit()
             return blocked
+
+    def _block_conversation(self, unit, actor, current):
+        if current.blocked:
+            return current
+        conversation_id = current.conversation_id
+        blocked = block_conversation(current, actor_id=actor.principal_id)
+        unit.store_conversation(blocked)
+        self._audit(unit, actor, conversation_id, AuditKind.CONVERSATION_BLOCKED, self.clock.now())
+        return blocked
+
+    def block_match(self, *, actor, match_id):
+        with self.repository.transaction() as unit:
+            self._require(unit, actor, Role.MEMBER)
+            match = unit.get_match(match_id)
+            match.participant_index(actor.principal_id)
+            if unit.is_match_blocked(match_id):
+                return
+            if match.conversation_id is not None:
+                current = self._pair(unit, actor, match.conversation_id)
+                self._block_conversation(unit, actor, current)
+            elif match.state != "pending":
+                raise MatchConflictError("This Match is already closed.")
+            unit.block_match(match_id)
+            self._audit(unit, actor, match_id, AuditKind.MATCH_BLOCKED, self.clock.now())
+            unit.commit()
 
     def submit_report(self, *, actor, conversation_id, reason: ReportReason):
         if not isinstance(reason, ReportReason):
@@ -66,7 +88,7 @@ class SafetyApplication:
                 if prior.reason is reason:
                     return prior
                 raise ReportConflictError("A Report already exists for this proposal.")
-            if match.state != "pending":
+            if match.state != "pending" or unit.is_match_blocked(match_id):
                 raise ReportConflictError("The proposal is no longer pending.")
             now = self.clock.now()
             report = Report("proposal-" + self.tokens.new_id(), None, actor.principal_id, reason, now,

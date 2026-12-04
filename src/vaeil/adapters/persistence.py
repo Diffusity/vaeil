@@ -50,6 +50,10 @@ matches = Table(
     Column("conversation_id", String, ForeignKey("conversations.conversation_id"), unique=True),
     UniqueConstraint("first_id", "second_id", name="match_unordered_pair"),
 )
+match_blocks = Table(
+    "match_blocks", metadata,
+    Column("match_id", String, ForeignKey("matches.match_id"), primary_key=True),
+)
 members = Table(
     "members", metadata,
     Column("member_id", String, primary_key=True),
@@ -239,6 +243,15 @@ class SqlUnitOfWork:
         if match is None:
             raise MatchNotFoundError("Match not found.")
         return match
+
+    def is_match_blocked(self, match_id: str) -> bool:
+        return self._execute(select(match_blocks.c.match_id).where(match_blocks.c.match_id == match_id)).first() is not None
+
+    def list_blocked_match_ids(self) -> frozenset[str]:
+        return frozenset(self._execute(select(match_blocks.c.match_id)).scalars())
+
+    def block_match(self, match_id: str) -> None:
+        self._execute(insert(match_blocks).values(match_id=match_id))
 
     def _read_matches(self, statement):
         for row in self._execute(statement.order_by(matches.c.match_id)).mappings():
