@@ -36,6 +36,12 @@ test('Admin proposes one Match, and only mutual acceptance opens a Conversation'
     await sheet.getByLabel('Report reason').selectOption('scam');
     await sheet.getByRole('button', { name: 'Send Report' }).click();
     await expect(sheet.getByRole('status')).toHaveText('Report sent.');
+    await page.getByRole('button', { name: 'Refresh queues' }).click();
+    const reports = page.getByRole('region', { name: 'Reports', exact: true });
+    const proposalReport = reports.getByRole('listitem').filter({ hasText: 'Scam' }).filter({ hasText: /Match / });
+    await expect(proposalReport).toBeVisible();
+    await proposalReport.getByRole('button', { name: 'Approve', exact: true }).click();
+    await expect(proposalReport).toHaveCount(0);
     await left.keyboard.press('Escape');
     await expect(sheet).toBeHidden();
     await expect(openDetails).toBeFocused();
