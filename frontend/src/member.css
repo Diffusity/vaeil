@@ -120,6 +120,8 @@
 .sheet-actions button { flex: 1; min-height: 46px; border-radius: 13px; background: var(--ink); }
 .sheet-actions button:first-child { color: var(--ink); background: var(--surface); border: 1px solid #d4cfc5; }
 .match-safety { margin: 16px 0; }
+.match-explanation { margin: 16px 0; }
+.match-explanation button { background: var(--surface); color: var(--ink); border: 1px solid #d4cfc5; }
 .match-safety > button { background: var(--surface); color: var(--ink); margin: 0 6px 6px 0; }
 .member-profile { padding: 0 12px 24px; }
 @media (prefers-reduced-motion: reduce) {

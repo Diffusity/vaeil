@@ -1,5 +1,9 @@
 # Testing
 
+## Match explanation review
+
+`tests/test_fp16_match_explanation.py:13` verifies that opening the explanation leaves both decisions locked, one Member’s acknowledgment stays private, and bilateral acceptance opens a Conversation. The rollout test at `:51` covers an existing acceptance. The regression at `:74` changes a shared profile fact and verifies that an old text version cannot be acknowledged from a second tab, even after the new text has been opened.
+
 ## Returning to a pending Match
 
 `frontend/tests/matching.spec.js:41` opens Home in the returning Member’s authenticated browser after their first acceptance. It selects Matches, checks the waiting message, and checks that the Conversation link is absent. After the other Member accepts, both browsers receive a link to the same Conversation. The first run against the shipped UI failed because it had no Home navigation control. The same scenario opens the Match details sheet at `frontend/tests/matching.spec.js:27`, checks its safe text projection, dismisses it with Escape, verifies focus restoration, and submits each independent decision through the sheet.
