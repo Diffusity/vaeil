@@ -50,6 +50,13 @@ matches = Table(
     Column("conversation_id", String, ForeignKey("conversations.conversation_id"), unique=True),
     UniqueConstraint("first_id", "second_id", name="match_unordered_pair"),
 )
+match_explanations = Table(
+    "match_explanations", metadata,
+    Column("match_id", String, ForeignKey("matches.match_id"), primary_key=True),
+    Column("member_id", String, ForeignKey("members.member_id"), primary_key=True),
+    Column("text", String, nullable=False),
+    Column("acknowledged", Boolean, nullable=False),
+)
 match_blocks = Table(
     "match_blocks", metadata,
     Column("match_id", String, ForeignKey("matches.match_id"), primary_key=True),
@@ -246,6 +253,25 @@ class SqlUnitOfWork:
 
     def is_match_blocked(self, match_id: str) -> bool:
         return self._execute(select(match_blocks.c.match_id).where(match_blocks.c.match_id == match_id)).first() is not None
+
+    def read_match_explanation(self, match_id: str, member_id: str) -> tuple[str, bool] | None:
+        row = self._execute(select(match_explanations.c.text, match_explanations.c.acknowledged).where(
+            match_explanations.c.match_id == match_id, match_explanations.c.member_id == member_id)).first()
+        return (row.text, row.acknowledged) if row is not None else None
+
+    def open_match_explanation(self, match_id: str, member_id: str, text: str) -> None:
+        self._execute(insert(match_explanations).values(
+            match_id=match_id, member_id=member_id, text=text, acknowledged=False))
+
+    def refresh_match_explanation(self, match_id: str, member_id: str, text: str) -> None:
+        self._execute(update(match_explanations).where(
+            match_explanations.c.match_id == match_id, match_explanations.c.member_id == member_id
+        ).values(text=text, acknowledged=False))
+
+    def acknowledge_match_explanation(self, match_id: str, member_id: str) -> None:
+        self._execute(update(match_explanations).where(
+            match_explanations.c.match_id == match_id, match_explanations.c.member_id == member_id
+        ).values(acknowledged=True))
 
     def list_blocked_match_ids(self) -> frozenset[str]:
         return frozenset(self._execute(select(match_blocks.c.match_id)).scalars())

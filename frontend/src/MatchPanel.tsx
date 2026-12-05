@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { singleChoices } from './ProfileForm';
 
 type Choice = 'accept' | 'decline';
-type MatchAction = { decision: Choice } | { reason: string } | Record<string, never>;
+type MatchAction = { decision: Choice } | { reason: string } | { version: string } | Record<string, never>;
 type Match = {
   match_id: string; state: 'pending' | 'accepted' | 'declined'; decision: Choice | null;
   partner: { pseudonym: string; values_profile: Record<string, string | string[]> };
@@ -46,6 +46,7 @@ export function MatchPanel({ active, onSessionExpired }: { active: boolean; onSe
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [explanation, setExplanation] = useState<{ text: string; acknowledged: boolean; version: string } | null>(null);
   const [safetyAction, setSafetyAction] = useState<'report' | 'block' | null>(null);
   const [reason, setReason] = useState('');
   const [reported, setReported] = useState<ReadonlySet<string>>(new Set());
@@ -65,20 +66,35 @@ export function MatchPanel({ active, onSessionExpired }: { active: boolean; onSe
           body: JSON.stringify(action) }) });
       if (signal.aborted) return;
       if (response.status === 401 || response.status === 403) { onSessionExpired(); return; }
-      if (action && 'reason' in action && response.status === 409) {
+      if (action && response.status === 409) {
         const conflict: unknown = await response.json();
         if (signal.aborted) return;
         if (object(conflict) && conflict.reason === 'report_conflict') {
           setError('This proposal is closed or already reported. Refresh Matches for its current status.');
           return;
         }
+        if (object(conflict) && conflict.reason === 'explanation_review_required') {
+          setExplanation(null);
+          setError('Open and review the current Match explanation before deciding.');
+          return;
+        }
       }
       if (!response.ok) throw new Error('Match request refused');
+      if (path.endsWith('/explanation/acknowledge')) {
+        if (response.status !== 204) throw new Error('Invalid acknowledgment');
+        setExplanation(current => current && { ...current, acknowledged: true });
+        return;
+      }
       const payload: unknown = await response.json();
       if (signal.aborted) return;
       if (action === undefined) {
         if (!object(payload) || !Array.isArray(payload.matches)) throw new Error('Invalid Matches');
         setMatches(payload.matches.map(readMatch));
+      } else if (path.endsWith('/explanation')) {
+        if (!object(payload) || typeof payload.text !== 'string' || typeof payload.acknowledged !== 'boolean'
+            || typeof payload.version !== 'string')
+          throw new Error('Invalid explanation');
+        setExplanation({ text: payload.text, acknowledged: payload.acknowledged, version: payload.version });
       } else if ('decision' in action) {
         const changed = readMatch(payload);
         const expected = path.split('/').at(-2);
@@ -129,6 +145,7 @@ export function MatchPanel({ active, onSessionExpired }: { active: boolean; onSe
           setSafetyAction(null);
           setReason('');
           setError('');
+          setExplanation(null);
           setSelectedId(item.match_id);
           sheet.current?.showModal();
         }}><span>{item.partner.pseudonym}</span><span aria-hidden="true">›</span></button></h4>
@@ -181,8 +198,20 @@ export function MatchPanel({ active, onSessionExpired }: { active: boolean; onSe
           <dl>{Object.entries(selected.partner.values_profile).filter(([, value]) => value.length > 0).map(([label, value]) =>
             <div key={label}><dt>{label}</dt><dd>{Array.isArray(value) ? value.join(', ') : value}</dd></div>)}</dl>
           {error && <p role="alert">{error}</p>}
+          {selected.state === 'pending' && !selected.decision && safetyAction === null && <div className="match-explanation">
+            {explanation ? <>
+              <p>{explanation.text}</p>
+              {explanation.acknowledged ? <p>Explanation reviewed.</p> :
+                <button disabled={busy} onClick={() => void run(
+                  '/api/me/matches/' + encodeURIComponent(selected.match_id) + '/explanation/acknowledge',
+                  { version: explanation.version }
+                )}>I’ve reviewed this</button>}
+            </> : <button disabled={busy} onClick={() => void run(
+              '/api/me/matches/' + encodeURIComponent(selected.match_id) + '/explanation', {}
+            )}>Read Match explanation</button>}
+          </div>}
           {selected.state === 'pending' && !selected.decision && safetyAction === null && <div className="sheet-actions">
-            {(['decline', 'accept'] as const).map(choice => <button key={choice} disabled={busy} onClick={() =>
+            {(['decline', 'accept'] as const).map(choice => <button key={choice} disabled={busy || !explanation?.acknowledged} onClick={() =>
               void run('/api/me/matches/' + encodeURIComponent(selected.match_id) + '/decision', { decision: choice })}>
               {choice === 'accept' ? 'Accept Match' : 'Decline Match'}
             </button>)}

@@ -44,6 +44,23 @@ class MatchConflictError(Exception):
     """The requested decision is no longer compatible with current state."""
 
 
+class ExplanationReviewRequiredError(MatchConflictError):
+    """The Member must acknowledge the Match explanation before deciding."""
+
+
+def explain_pair(left: ValuesProfile, right: ValuesProfile) -> str:
+    parts = []
+    if left.relationship_intent == right.relationship_intent:
+        intent = left.relationship_intent.value.replace("_", " ")
+        parts.append(f"You both selected the same relationship intent: {intent}.")
+    for name in ("interests", "values"):
+        shared = getattr(left, name) & getattr(right, name)
+        if shared:
+            labels = ", ".join(sorted(choice.value.replace("_", " ") for choice in shared))
+            parts.append(f"Your shared {name} include {labels}.")
+    return " ".join(parts) or "Your Values Profiles made you eligible to be considered for this Match."
+
+
 @dataclass(frozen=True, slots=True)
 class Match:
     match_id: str

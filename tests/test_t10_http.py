@@ -10,6 +10,13 @@ from vaeil.web import create_app
 pytest_plugins = ["test_repository_contract"]
 
 
+def review_explanation(client, match_id):
+    path = f"/api/me/matches/{match_id}/explanation"
+    opened = client.post(path, json={})
+    assert opened.status_code == 200
+    assert client.post(path + "/acknowledge", json={"version": opened.json()["version"]}).status_code == 204
+
+
 def client_for(repo):
     chat, _, _ = setup(repo)
     return TestClient(create_app(admission_application=app_for(repo), message_application=chat),
@@ -43,10 +50,12 @@ def test_admin_proposes_only_anonymous_match_and_both_must_accept(repository_url
         assert client.post(path, json={"decision": "accept"}).status_code == 404
         login(client, "a")
         assert client.post(path, json={"decision": "accept"}, headers={"Origin": "https://wrong.invalid"}).status_code == 403
+        review_explanation(client, match["match_id"])
         first = client.post(path, json={"decision": "accept"}).json()
         assert first["state"] == "pending" and first["decision"] == "accept"
         assert "conversation_id" not in first
         login(client, "c")
+        review_explanation(client, match["match_id"])
         second = client.post(path, json={"decision": "accept"}).json()
         assert second["state"] == "accepted"
         conversation_id = second["conversation_id"]
@@ -78,6 +87,7 @@ def test_declined_pair_is_never_proposed_again_and_incomplete_member_is_skipped(
         match, = client.get("/api/me/matches").json()["matches"]
         assert match["partner"]["pseudonym"] == "Star"
         path = "/api/me/matches/" + match["match_id"] + "/decision"
+        review_explanation(client, match["match_id"])
         first = client.post(path, json={"decision": "decline"}).json()
         assert first["state"] == "declined" and "conversation_id" not in first
         assert client.post(path, json={"decision": "decline"}).json() == first
@@ -124,6 +134,9 @@ def test_concurrent_batches_and_retried_accepts_create_only_one_match_and_conver
 
         assert sorted(compete(propose, propose)) == [0, 1]
         pending, = matching.read_matches(actor=actors["a"])
+        for member in ("a", "c"):
+            _, _, version = matching.match_explanation(actor=actors[member], match_id=pending.match_id)
+            matching.match_explanation(actor=actors[member], match_id=pending.match_id, version=version)
 
         def accept(who):
             return matching.decide_match(actor=actors[who], match_id=pending.match_id,
@@ -168,6 +181,9 @@ def test_stale_slot_does_not_record_acceptance_and_pair_can_retry(repository_url
             unit.commit()
         assert matching.propose_matches(actor=actors["admin"]) == 1
         pending, = matching.read_matches(actor=actors["a"])
+        for member in ("a", "c"):
+            _, _, version = matching.match_explanation(actor=actors[member], match_id=pending.match_id)
+            matching.match_explanation(actor=actors[member], match_id=pending.match_id, version=version)
         with repo.transaction() as unit:
             competing = Conversation("other-active", ("b", "c"))
             unit.store_conversation(competing)
@@ -220,6 +236,9 @@ def test_simultaneous_distinct_members_accept_one_new_conversation(repository_ur
             unit.commit()
         assert matching.propose_matches(actor=actors["admin"]) == 1
         pending, = matching.read_matches(actor=actors["a"])
+        for member in ("a", "c"):
+            _, _, version = matching.match_explanation(actor=actors[member], match_id=pending.match_id)
+            matching.match_explanation(actor=actors[member], match_id=pending.match_id, version=version)
         gate = Barrier(2)
 
         def accept(who):

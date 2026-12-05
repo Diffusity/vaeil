@@ -46,6 +46,10 @@ test('Admin proposes one Match, and only mutual acceptance opens a Conversation'
     await expect(sheet).toBeHidden();
     await expect(openDetails).toBeFocused();
     await openDetails.click();
+    await expect(sheet.getByRole('button', { name: 'Accept Match' })).toBeDisabled();
+    await sheet.getByRole('button', { name: 'Read Match explanation' }).click({ timeout: 5000 });
+    await expect(sheet.getByRole('button', { name: 'Accept Match' })).toBeDisabled();
+    await sheet.getByRole('button', { name: 'I’ve reviewed this' }).click();
     await sheet.getByRole('button', { name: 'Accept Match' }).click();
     await expect(sheet).toBeHidden();
     await expect(leftMatches.getByText('Waiting for the other Member.')).toBeVisible();
@@ -59,7 +63,11 @@ test('Admin proposes one Match, and only mutual acceptance opens a Conversation'
     await stale.getByRole('button', { name: 'View Match with Watchtower' }).click();
     const staleSheet = stale.getByRole('dialog', { name: 'Watchtower' });
     await rightMatches.getByRole('button', { name: 'View Match with Horizon' }).click();
-    await right.getByRole('dialog', { name: 'Horizon' }).getByRole('button', { name: 'Accept Match' }).click();
+    const rightSheet = right.getByRole('dialog', { name: 'Horizon' });
+    await expect(rightSheet.getByRole('button', { name: 'Accept Match' })).toBeDisabled();
+    await rightSheet.getByRole('button', { name: 'Read Match explanation' }).click();
+    await rightSheet.getByRole('button', { name: 'I’ve reviewed this' }).click();
+    await rightSheet.getByRole('button', { name: 'Accept Match' }).click();
     const rightLink = rightMatches.getByRole('link', { name: 'Open Conversation' });
     await expect(rightLink).toBeVisible();
     await leftMatches.getByRole('button', { name: 'Refresh Matches' }).click();

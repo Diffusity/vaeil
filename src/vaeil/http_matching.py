@@ -1,7 +1,7 @@
 """Explicit same-origin Match payloads and authenticated actions."""
-from fastapi import Body, Depends, HTTPException
+from fastapi import Body, Depends, HTTPException, Response
 
-from vaeil.domain.matching import MatchConflictError, MatchDecision, MatchNotFoundError
+from vaeil.domain.matching import ExplanationReviewRequiredError, MatchConflictError, MatchDecision, MatchNotFoundError
 from vaeil.domain.member import serialize_member_view
 
 
@@ -22,6 +22,10 @@ def attach_matching_routes(app, provider, *, actor, check_origin, exact, safe_re
     @app.exception_handler(MatchConflictError)
     async def conflict(request, error):
         return safe_response({"reason": "match_conflict"}, 409)
+
+    @app.exception_handler(ExplanationReviewRequiredError)
+    async def review_required(request, error):
+        return safe_response({"reason": "explanation_review_required"}, 409)
 
     @app.post("/api/admin/matches", dependencies=[Depends(check_origin)])
     def propose(body: dict = Body(default={}), principal=Depends(actor), matching=Depends(provider)):
@@ -47,6 +51,21 @@ def attach_matching_routes(app, provider, *, actor, check_origin, exact, safe_re
         normalized = tuple(dict.fromkeys(city.strip() for city in cities))
         matching.save_dating_cities(actor=principal, cities=normalized)
         return safe_response({"dating_cities": list(normalized)})
+
+    @app.post("/api/me/matches/{match_id}/explanation", dependencies=[Depends(check_origin)])
+    def explanation(match_id: str, body: dict = Body(default={}), principal=Depends(actor), matching=Depends(provider)):
+        exact(body, set())
+        text, acknowledged, version = matching.match_explanation(actor=principal, match_id=match_id)
+        return safe_response({"text": text, "acknowledged": acknowledged, "version": version})
+
+    @app.post("/api/me/matches/{match_id}/explanation/acknowledge", dependencies=[Depends(check_origin)])
+    def acknowledge(match_id: str, body: dict = Body(default={}), principal=Depends(actor), matching=Depends(provider)):
+        exact(body, {"version"})
+        version = body["version"]
+        if not isinstance(version, str) or len(version) != 64:
+            raise HTTPException(400, detail="Invalid explanation version.")
+        matching.match_explanation(actor=principal, match_id=match_id, version=version)
+        return Response(status_code=204, headers={"Cache-Control": "no-store"})
 
     @app.post("/api/me/matches/{match_id}/decision", dependencies=[Depends(check_origin)])
     def decide(match_id: str, body: dict = Body(...), principal=Depends(actor), matching=Depends(provider)):
