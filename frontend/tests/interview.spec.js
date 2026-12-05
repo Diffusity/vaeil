@@ -19,6 +19,16 @@ test('Member resumes the adaptive private interview after leaving the profile', 
   await expect(interview.getByRole('textbox')).toHaveAccessibleName(new RegExp(answer));
   await interview.getByText('Review my transcript', { exact: true }).click();
   await expect(interview.getByText(answer, { exact: true })).toBeVisible();
+  await interview.getByRole('button', { name: 'Delete transcript', exact: true }).click({ timeout: 3000 });
+  await interview.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(interview.getByText(answer, { exact: true })).toBeVisible();
+  await interview.getByRole('button', { name: 'Delete transcript', exact: true }).click();
+  await interview.getByRole('button', { name: 'Confirm deletion', exact: true }).click();
+  await expect(interview.getByRole('status')).toHaveText('Your transcript was deleted.');
+  await expect(interview.getByText(answer, { exact: true })).toHaveCount(0);
+  await page.reload();
+  await expect(interview.getByRole('textbox')).toHaveAccessibleName('What is something you value doing with the people closest to you?');
+  await expect(interview.getByText('Review my transcript', { exact: true })).toHaveCount(0);
 });
 
 test('saving an interview answer locks the composer until the request completes', async ({ page }) => {

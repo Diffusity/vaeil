@@ -33,6 +33,11 @@ private_photos = Table(
     Column("media_type", String, nullable=False),
     Column("content", LargeBinary, nullable=False),
 )
+interview_generations = Table(
+    "interview_generations", metadata,
+    Column("owner_id", String, ForeignKey("principals.principal_id", ondelete="CASCADE"), primary_key=True),
+    Column("generation", Integer, nullable=False),
+)
 interview_turns = Table(
     "interview_turns", metadata,
     Column("owner_id", String, ForeignKey("principals.principal_id", ondelete="CASCADE"), primary_key=True),
@@ -198,6 +203,18 @@ class SqlUnitOfWork:
         self._execute(insert(interview_turns).values(
             owner_id=owner_id, ordinal=ordinal, question=question, answer=answer,
         ))
+
+    def interview_generation(self, owner_id: str) -> int:
+        return self._execute(select(interview_generations.c.generation).where(
+            interview_generations.c.owner_id == owner_id)).scalar_one_or_none() or 0
+
+    def delete_interview_turns(self, owner_id: str, generation: int) -> None:
+        self._execute(delete(interview_turns).where(interview_turns.c.owner_id == owner_id))
+        if generation == 0:
+            self._execute(insert(interview_generations).values(owner_id=owner_id, generation=1))
+        else:
+            self._execute(update(interview_generations).where(interview_generations.c.owner_id == owner_id)
+                          .values(generation=generation + 1))
 
     def add_member(self, member: d.Member) -> None:
         if self._execute(select(members.c.member_id).where(members.c.member_id == member.identity.member_id)).first():
