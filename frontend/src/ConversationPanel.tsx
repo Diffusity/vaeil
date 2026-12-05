@@ -1,12 +1,16 @@
 import { draftKey, readDraft, writeDraft } from './conversationDrafts';
 import { RevealPanel } from './RevealPanel';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
+import './timeline.css';
 
 type Receipt = { message_id: string; outcome: 'Delivered' | 'Escalated' | 'Withheld';
   reason: string | null; review_state: string; retry_allowed: boolean; can_submit_for_review: boolean };
-type Delivered = { message_id: string; text: string; delivered_at: string };
-type View = { delivered: Delivered[]; attempts: Receipt[]; blocked?: true };
+type Delivered = { message_id: string; sender_id: string; text: string; delivered_at: string };
+type View = { delivered: Delivered[]; attempts: Receipt[]; hasOlder: boolean; blocked?: true };
+const pageSize = 12;
+const dayLabel = new Intl.DateTimeFormat(undefined, { dateStyle: 'long' });
+const timeLabel = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
 
 function object(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid response');
@@ -37,14 +41,14 @@ function conversation(value: unknown, conversationId: string): View {
   if (data.conversation_id !== conversationId || !Array.isArray(data.delivered) || !Array.isArray(data.attempts)) throw new Error('Invalid response');
   if (data.blocked === true) {
     if (data.delivered.length || data.attempts.length) throw new Error('Invalid closed Conversation');
-    return { blocked: true, delivered: [], attempts: [] };
+    return { blocked: true, delivered: [], attempts: [], hasOlder: false };
   }
   if ('blocked' in data) throw new Error('Invalid closed state');
-  return { delivered: data.delivered.map(value => {
+  return { hasOlder: data.delivered.length > pageSize, delivered: data.delivered.slice(-pageSize).map(value => {
     const item = object(value);
-    if (typeof item.message_id !== 'string' || typeof item.text !== 'string'
+    if (typeof item.message_id !== 'string' || !item.message_id || typeof item.sender_id !== 'string' || !item.sender_id || typeof item.text !== 'string'
         || typeof item.delivered_at !== 'string' || !Number.isFinite(Date.parse(item.delivered_at))) throw new Error('Invalid response');
-    return { message_id: item.message_id, text: item.text, delivered_at: item.delivered_at };
+    return { message_id: item.message_id, sender_id: item.sender_id, text: item.text, delivered_at: item.delivered_at };
   }), attempts: data.attempts.map(value => receipt(value, conversationId)) };
 }
 
@@ -57,6 +61,10 @@ export function ConversationPanel({ owner, conversationId, onUnauthorized }: { o
   const [error, setError] = useState('');
   const [retry, setRetry] = useState<{ message_id: string; text: string } | null>(null);
   const operation = useRef<AbortController | null>(null);
+  const history = useRef<HTMLDivElement>(null);
+  const [historyNotice, setHistoryNotice] = useState('');
+  const scrollToOldest = useRef(false);
+  const revealRecent = useRef(false);
   const unresolved = useRef<{ text: string; key: string } | null>(null);
   const conversationPath = `/api/conversations/${encodeURIComponent(conversationId)}`;
   const path = conversationPath + '/messages';
@@ -69,29 +77,41 @@ export function ConversationPanel({ owner, conversationId, onUnauthorized }: { o
 
   const closeView = useCallback(() => {
     operation.current?.abort();
-    setView({ blocked: true, delivered: [], attempts: [] });
+    setView({ blocked: true, delivered: [], attempts: [], hasOlder: false });
     updateDraft(''); setRetry(null); setConfirmingBlock(false); unresolved.current = null;
-    setError(''); setBusy(false); setBlocking(false);
+    setError(''); setHistoryNotice(''); setBusy(false); setBlocking(false);
   }, [updateDraft]);
 
   const begin = () => {
     operation.current?.abort();
+    setHistoryNotice('');
     const controller = new AbortController();
     operation.current = controller;
     return controller;
   };
-  const load = useCallback(async () => {
+  const load = useCallback(async (before?: string, announceRecent = false) => {
     const controller = new AbortController();
     operation.current?.abort(); operation.current = controller;
-    setBusy(true); setError('');
+    setBusy(true); setError(''); setHistoryNotice('');
     try {
-      const response = await fetch(path, { credentials: 'same-origin', signal: controller.signal });
+      const query = new URLSearchParams({ limit: String(pageSize + 1) });
+      if (before) query.set('before', before);
+      const response = await fetch(path + '?' + query, { credentials: 'same-origin', signal: controller.signal });
       if (controller.signal.aborted) return;
       if (response.status === 401) { onUnauthorized(); return; }
       if (!response.ok) throw new Error('Unavailable');
       const data = conversation(await response.json(), conversationId);
       if (!controller.signal.aborted) {
-        setView(data);
+        scrollToOldest.current = Boolean(before);
+        revealRecent.current = announceRecent;
+        setView(previous => before && previous && !data.blocked
+          ? { ...data, delivered: [...data.delivered, ...previous.delivered] } : data);
+        if (!data.blocked && before) {
+          const count = data.delivered.length;
+          setHistoryNotice(count === 0 ? 'No older Messages.' : count === 1 ? 'Loaded 1 older Message.' : `Loaded ${count} older Messages.`);
+        } else if (!data.blocked && announceRecent) {
+          setHistoryNotice('Showing the most recent Messages.');
+        }
         if (data.blocked) {
           updateDraft(''); setRetry(null); setConfirmingBlock(false); unresolved.current = null;
         }
@@ -104,9 +124,18 @@ export function ConversationPanel({ owner, conversationId, onUnauthorized }: { o
     void load();
     return () => operation.current?.abort();
   }, [load, storageKey, owner]);
+  useLayoutEffect(() => {
+    const log = history.current;
+    if (!log) return;
+    log.scrollTop = scrollToOldest.current ? 0 : log.scrollHeight;
+    if (revealRecent.current) {
+      log.lastElementChild?.scrollIntoView({ block: 'nearest' });
+      revealRecent.current = false;
+    }
+  }, [view?.delivered]);
 
   function remember(item: Receipt) {
-    setView(previous => ({ delivered: previous?.delivered || [],
+    setView(previous => ({ delivered: previous?.delivered || [], hasOlder: previous?.hasOlder ?? false,
       attempts: [...(previous?.attempts || []).filter(old => old.message_id !== item.message_id), item] }));
   }
 
@@ -189,18 +218,33 @@ export function ConversationPanel({ owner, conversationId, onUnauthorized }: { o
     {view && !view.blocked && <RevealPanel conversationId={conversationId} onUnauthorized={onUnauthorized} onClosed={closeView} />}
     <p>Messages are checked before delivery. Demo only — use fictional details.</p>
     <button disabled={busy} onClick={() => void load()}>Refresh Conversation</button>
-    {busy && <p role="status">Checking…</p>}
+    <p className="timeline-notice" role="status">{view?.blocked ? 'This Conversation is closed.' : busy ? 'Checking…' : historyNotice}</p>
     {error && <p role="alert">{error}</p>}
-    {view?.blocked && <p role="status">This Conversation is closed.</p>}
     {view && !view.blocked && <>
       {confirmingBlock ? <div aria-label="Confirm ending this Conversation">
         <p>Blocking ends this Conversation and prevents another Match with this Member.</p>
         <button disabled={blocking} onClick={() => void block()}>Confirm Block</button>
         <button disabled={blocking} onClick={() => setConfirmingBlock(false)}>Cancel Block</button>
       </div> : <button disabled={blocking} onClick={() => setConfirmingBlock(true)}>Block Conversation</button>}
-      <div role="log" aria-label="Delivered Messages">
+      {view.delivered.length > 0 && <nav className="timeline-controls" aria-label="Message history">
+        {view.hasOlder && <button disabled={busy} onClick={() => void load(view.delivered[0].message_id)}>Load older Messages</button>}
+        <button disabled={busy} onClick={() => void load(undefined, true)}>Jump to recent</button>
+      </nav>}
+      <div role="log" aria-label="Delivered Messages" className="delivery-timeline" ref={history} tabIndex={0} aria-live="off">
         {view.delivered.length === 0 && <p>No delivered Messages yet.</p>}
-        {view.delivered.map(item => <p className="message-body" key={item.message_id}>{item.text}</p>)}
+        {view.delivered.map((item, index, messages) => {
+          const deliveredAt = new Date(item.delivered_at);
+          const day = dayLabel.format(deliveredAt);
+          const beginsDay = index === 0 || day !== dayLabel.format(new Date(messages[index - 1].delivered_at));
+          const mine = item.sender_id === owner;
+          return <div className="timeline-entry" key={item.message_id}>
+            {beginsDay && <h3 className="timeline-date">{day}</h3>}
+            <article className={'delivery-bubble' + (mine ? ' from-self' : '')} aria-label={mine ? 'Your Message' : 'Partner’s Message'}>
+              <p className="message-body">{item.text}</p>
+              <time dateTime={item.delivered_at}>{timeLabel.format(deliveredAt)}</time>
+            </article>
+          </div>;
+        })}
       </div>
       <form onSubmit={compose}>
         <label htmlFor="message-text">Message</label>
