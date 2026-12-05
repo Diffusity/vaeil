@@ -62,13 +62,14 @@ def main():
             with repository.transaction() as unit:
                 conversation = Conversation('reveal-conversation', ('reveal-a', 'reveal-b'))
                 unit.store_conversation(conversation)
-                first_delivery = RuntimeClock().now() - timedelta(hours=73)
+                first_delivery = (RuntimeClock().now() - timedelta(days=5)).replace(hour=12, minute=0, second=0, microsecond=0)
                 for index in range(20):
                     sender = 'reveal-a' if index < 15 else 'reveal-b'
-                    text = 'A fictional delivered conversation.'
+                    text = f'Timeline note {index + 1:02d}.'
+                    delivery = first_delivery + timedelta(days=index // 10, minutes=index)
                     assessment = assess_message(text, sender_id=sender, conversation=conversation, moderation=Verdict.APPROVED)
                     unit.add_message(MessageRecord('reveal-seed-' + str(index), conversation.conversation_id, sender, text,
-                        str(UUID(int=index+500)), assessment, first_delivery, delivered_at=first_delivery))
+                        str(UUID(int=index+500)), assessment, delivery, delivered_at=delivery))
                 unit.commit()
         uvicorn.run("vaeil.web:create_app", factory=True, host="127.0.0.1", port=8765)
 

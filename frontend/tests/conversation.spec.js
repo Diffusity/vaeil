@@ -35,7 +35,7 @@ test('returning to a closed Conversation cannot send a saved draft', async ({ pa
   await page.getByLabel('Message', { exact: true }).fill('A fictional unsent draft for a closed chat.');
   await page.getByRole('button', { name: 'Home', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Another prompt' })).toBeVisible();
-  const path = '**/api/conversations/browser-conversation/messages';
+  const path = '**/api/conversations/browser-conversation/messages*';
   const sends = [];
   await page.route(path, async route => {
     if (route.request().method() === 'POST') sends.push(route.request().url());
@@ -138,7 +138,7 @@ test('submitting an older withheld attempt preserves a different unsent draft', 
 });
 
 test('withheld status never promises actions disallowed by the server', async ({ page }) => {
-  await page.route('**/api/conversations/browser-conversation/messages', async route => {
+  await page.route('**/api/conversations/browser-conversation/messages*', async route => {
     await route.fulfill({ contentType: 'application/json', body: JSON.stringify({
       conversation_id: 'browser-conversation', delivered: [], attempts: [{
         message_id: 'closed-attempt', conversation_id: 'browser-conversation', outcome: 'Withheld',

@@ -1,0 +1,11 @@
+.timeline-controls { display: flex; justify-content: space-between; gap: .5rem; margin-top: 1rem; }
+.timeline-controls button { min-height: 44px; background: transparent; color: #284c3c; text-decoration: underline; text-underline-offset: .22em; }
+.timeline-controls button:last-child { margin-inline-start: auto; }
+.delivery-timeline { max-height: min(54svh, 28rem); overflow-y: auto; padding: .5rem; overscroll-behavior-y: contain; }
+.timeline-entry { display: flow-root; margin-block: .4rem; }
+.timeline-date { display: flex; align-items: center; gap: .65rem; margin: .8rem 0; color: #495b53; font: 600 .84rem/1.4 system-ui, sans-serif; }
+.timeline-date::after { content: ''; height: 1px; flex: 1; background: #c5d0ca; }
+.delivery-bubble { width: fit-content; max-width: 82%; padding: .58rem .8rem; border-radius: 2px 14px 14px 14px; background: #edf2ed; color: #24372e; }
+.delivery-bubble.from-self { margin-inline-start: auto; background: #284c3c; color: white; border-radius: 14px 2px 14px 14px; }
+.delivery-bubble p { margin: 0; }
+.delivery-bubble time { display: block; margin-top: .2rem; font-size: .75rem; text-align: end; font-variant-numeric: tabular-nums; }
