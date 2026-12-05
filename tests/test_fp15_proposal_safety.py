@@ -5,7 +5,7 @@ from dataclasses import replace
 from threading import Barrier
 
 from fastapi.testclient import TestClient
-from test_t10_http import client_for
+from test_t10_http import client_for, review_explanation
 from test_t7_http import login
 from vaeil.adapters.persistence import open_repository
 
@@ -56,6 +56,7 @@ def test_block_racing_first_acceptance_prevents_conversation_and_future_proposal
             login(right, "b")
             assert right.post(path + "/block", json={}).status_code == 404
             login(right, "c")
+            review_explanation(right, proposal["match_id"])
             start = Barrier(2, timeout=5)
 
             def accept():
@@ -96,9 +97,11 @@ def test_stale_pending_sheet_can_block_after_final_acceptance_commits(repository
         login(left, "a")
         proposal, = left.get("/api/me/matches").json()["matches"]
         path = f"/api/me/matches/{proposal['match_id']}"
+        review_explanation(left, proposal["match_id"])
         assert left.post(path + "/decision", json={"decision": "accept"}).status_code == 200
         with TestClient(left.app, base_url="https://testserver", headers={"Origin": "https://testserver"}) as right:
             login(right, "c")
+            review_explanation(right, proposal["match_id"])
             accepted = right.post(path + "/decision", json={"decision": "accept"}).json()
             assert left.post(path + "/block", json={}).status_code == 200
             assert right.get("/api/me/matches").json() == {"matches": []}

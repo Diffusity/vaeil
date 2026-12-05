@@ -109,16 +109,28 @@ def attach_admission_routes(app, provider, *, message_provider=None, reveal_prov
     def interview(principal=Depends(actor), application=Depends(provider)):
         return safe_response(application.own_interview(actor=principal))
 
+    def interview_generation(body):
+        generation = body.get("generation", 0)
+        if type(generation) is not int or generation < 0:
+            raise HTTPException(400, detail="Invalid interview generation.")
+        return generation
+
+    @app.delete("/api/me/interview", dependencies=[Depends(check_origin)])
+    def delete_transcript(body: dict = Body(default={}), principal=Depends(actor), application=Depends(provider)):
+        exact(body, set(), {"generation"})
+        return safe_response(application.delete_own_transcript(actor=principal, generation=interview_generation(body)))
+
     @app.post("/api/me/interview/answers", dependencies=[Depends(check_origin)])
     def answer_interview(body: dict = Body(...), principal=Depends(actor), application=Depends(provider)):
-        exact(body, {"answer"}, {"expected_turn"})
+        exact(body, {"answer"}, {"expected_turn", "generation"})
         answer = body["answer"]
         expected = body.get("expected_turn")
         if not isinstance(answer, str) or not 1 <= len(answer.strip()) <= 2000:
             raise HTTPException(400, detail="Invalid answer.")
         if expected is not None and (type(expected) is not int or expected < 0):
             raise HTTPException(400, detail="Invalid turn.")
-        return safe_response(application.answer_interview(actor=principal, answer=answer.strip(), expected_turn=expected))
+        return safe_response(application.answer_interview(
+            actor=principal, answer=answer.strip(), expected_turn=expected, generation=interview_generation(body)))
 
     @app.get("/api/me/profile")
     def profile(principal=Depends(actor), application=Depends(provider)):

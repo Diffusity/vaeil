@@ -1,10 +1,13 @@
 """Orchestrate Match proposals and bilateral acceptance in owned transactions."""
 from dataclasses import dataclass, replace
+from hashlib import sha256
 
 from vaeil.application.admission import SessionPrincipal
 from vaeil.domain.authentication import AccessDeniedError, AdmissionStatus, Role
 from vaeil.domain.conversation import Conversation, MemberAlreadyActiveError, PairBlockedError
-from vaeil.domain.matching import Match, MatchConflictError, MatchDecision, rank_pairs
+from vaeil.domain.matching import (
+    ExplanationReviewRequiredError, Match, MatchConflictError, MatchDecision, explain_pair, rank_pairs,
+)
 from vaeil.domain.member import PreRevealMemberView
 from vaeil.domain.repository import MemberNotFoundError
 
@@ -75,6 +78,39 @@ class MatchingApplication:
                          for match in unit.list_member_matches(actor.principal_id)
                          if match.match_id not in blocked_ids)
 
+    @staticmethod
+    def _explanation(unit, match: Match, member_id: str) -> str:
+        first, second = match.participant_ids
+        partner_id = second if member_id == first else first
+        return explain_pair(unit.get_member(member_id).values_profile, unit.get_member(partner_id).values_profile)
+
+    def match_explanation(self, *, actor, match_id: str, version: str | None = None) -> tuple[str, bool, str]:
+        with self.repository.transaction() as unit:
+            self._require(unit, actor, Role.MEMBER)
+            match = unit.get_match(match_id)
+            member_id = actor.principal_id
+            match.participant_index(member_id)
+            if match.state != "pending" or unit.is_match_blocked(match_id):
+                raise MatchConflictError("This Match is closed.")
+            review = unit.read_match_explanation(match_id, member_id)
+            text = self._explanation(unit, match, member_id)
+            current_version = sha256(text.encode("utf-8")).hexdigest()
+            if version is not None:
+                if review is None or review[0] != text or version != current_version:
+                    raise ExplanationReviewRequiredError("Open the current Match explanation first.")
+                if not review[1]:
+                    unit.acknowledge_match_explanation(match_id, member_id)
+                    unit.commit()
+                return text, True, current_version
+            if review is None:
+                unit.open_match_explanation(match_id, member_id, text)
+            elif review[0] == text:
+                return text, review[1], current_version
+            else:
+                unit.refresh_match_explanation(match_id, member_id, text)
+            unit.commit()
+            return text, False, current_version
+
     def decide_match(self, *, actor, match_id: str, decision: MatchDecision) -> MatchView:
         with self.repository.transaction() as unit:
             self._require(unit, actor, Role.MEMBER)
@@ -85,6 +121,9 @@ class MatchingApplication:
             match = previous.record_decision(actor.principal_id, decision)
             if match is previous:
                 return self._view(unit, match, actor.principal_id)
+            review = unit.read_match_explanation(match_id, actor.principal_id)
+            if review is None or not review[1] or review[0] != self._explanation(unit, previous, actor.principal_id):
+                raise ExplanationReviewRequiredError("Acknowledge the Match explanation before deciding.")
             if match.decisions == (MatchDecision.ACCEPT, MatchDecision.ACCEPT):
                 try:
                     for member_id in match.participant_ids:

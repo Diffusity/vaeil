@@ -71,6 +71,7 @@ jobs:
           tests/test_fp05_interview_http.py
           tests/test_fp11_preferences.py
           tests/test_fp15_proposal_safety.py
+          tests/test_fp16_match_explanation.py
           tests/test_conversation_timeline_http.py
       - uses: actions/upload-artifact@v4
         if: always()

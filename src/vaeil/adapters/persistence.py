@@ -38,6 +38,11 @@ primary_photos = Table(
     Column("owner_id", String, ForeignKey("principals.principal_id", ondelete="CASCADE"), primary_key=True),
     Column("photo_id", String, ForeignKey("private_photos.photo_id", ondelete="CASCADE"), nullable=False),
 )
+interview_generations = Table(
+    "interview_generations", metadata,
+    Column("owner_id", String, ForeignKey("principals.principal_id", ondelete="CASCADE"), primary_key=True),
+    Column("generation", Integer, nullable=False),
+)
 interview_turns = Table(
     "interview_turns", metadata,
     Column("owner_id", String, ForeignKey("principals.principal_id", ondelete="CASCADE"), primary_key=True),
@@ -54,6 +59,13 @@ matches = Table(
     Column("second_decision", String),
     Column("conversation_id", String, ForeignKey("conversations.conversation_id"), unique=True),
     UniqueConstraint("first_id", "second_id", name="match_unordered_pair"),
+)
+match_explanations = Table(
+    "match_explanations", metadata,
+    Column("match_id", String, ForeignKey("matches.match_id"), primary_key=True),
+    Column("member_id", String, ForeignKey("members.member_id"), primary_key=True),
+    Column("text", String, nullable=False),
+    Column("acknowledged", Boolean, nullable=False),
 )
 match_blocks = Table(
     "match_blocks", metadata,
@@ -230,6 +242,18 @@ class SqlUnitOfWork:
             owner_id=owner_id, ordinal=ordinal, question=question, answer=answer,
         ))
 
+    def interview_generation(self, owner_id: str) -> int:
+        return self._execute(select(interview_generations.c.generation).where(
+            interview_generations.c.owner_id == owner_id)).scalar_one_or_none() or 0
+
+    def delete_interview_turns(self, owner_id: str, generation: int) -> None:
+        self._execute(delete(interview_turns).where(interview_turns.c.owner_id == owner_id))
+        if generation == 0:
+            self._execute(insert(interview_generations).values(owner_id=owner_id, generation=1))
+        else:
+            self._execute(update(interview_generations).where(interview_generations.c.owner_id == owner_id)
+                          .values(generation=generation + 1))
+
     def add_member(self, member: d.Member) -> None:
         if self._execute(select(members.c.member_id).where(members.c.member_id == member.identity.member_id)).first():
             raise d.PseudonymAlreadySetError("Pseudonym is fixed once set.")
@@ -277,6 +301,25 @@ class SqlUnitOfWork:
 
     def is_match_blocked(self, match_id: str) -> bool:
         return self._execute(select(match_blocks.c.match_id).where(match_blocks.c.match_id == match_id)).first() is not None
+
+    def read_match_explanation(self, match_id: str, member_id: str) -> tuple[str, bool] | None:
+        row = self._execute(select(match_explanations.c.text, match_explanations.c.acknowledged).where(
+            match_explanations.c.match_id == match_id, match_explanations.c.member_id == member_id)).first()
+        return (row.text, row.acknowledged) if row is not None else None
+
+    def open_match_explanation(self, match_id: str, member_id: str, text: str) -> None:
+        self._execute(insert(match_explanations).values(
+            match_id=match_id, member_id=member_id, text=text, acknowledged=False))
+
+    def refresh_match_explanation(self, match_id: str, member_id: str, text: str) -> None:
+        self._execute(update(match_explanations).where(
+            match_explanations.c.match_id == match_id, match_explanations.c.member_id == member_id
+        ).values(text=text, acknowledged=False))
+
+    def acknowledge_match_explanation(self, match_id: str, member_id: str) -> None:
+        self._execute(update(match_explanations).where(
+            match_explanations.c.match_id == match_id, match_explanations.c.member_id == member_id
+        ).values(acknowledged=True))
 
     def list_blocked_match_ids(self) -> frozenset[str]:
         return frozenset(self._execute(select(match_blocks.c.match_id)).scalars())

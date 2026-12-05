@@ -236,20 +236,35 @@ class AdmissionApplication:
     def own_interview(self, *, actor: SessionPrincipal):
         with self.repository.transaction() as unit:
             self._require(unit, actor, Role.MEMBER)
-            return interview_view(unit.interview_turns(actor.principal_id))
+            return interview_view(unit.interview_turns(actor.principal_id), unit.interview_generation(actor.principal_id))
 
-    def answer_interview(self, *, actor: SessionPrincipal, answer: str, expected_turn: int | None):
+    def delete_own_transcript(self, *, actor: SessionPrincipal, generation: int):
         with self.repository.transaction() as unit:
             self._require(unit, actor, Role.MEMBER)
+            owner = actor.principal_id
+            current = unit.interview_generation(owner)
+            if current != generation:
+                if current == generation + 1 and not unit.interview_turns(owner):
+                    return interview_view([], current)
+                raise AdmissionConflictError("Interview changed.")
+            unit.delete_interview_turns(owner, current)
+            unit.commit()
+            return interview_view([], current + 1)
+
+    def answer_interview(self, *, actor: SessionPrincipal, answer: str, expected_turn: int | None, generation: int = 0):
+        with self.repository.transaction() as unit:
+            self._require(unit, actor, Role.MEMBER)
+            if unit.interview_generation(actor.principal_id) != generation:
+                raise AdmissionConflictError("Interview changed.")
             turns = unit.interview_turns(actor.principal_id)
             if expected_turn is not None and expected_turn != len(turns):
                 if len(turns) == expected_turn + 1 and turns[-1]["answer"] == answer:
-                    return interview_view(turns)
+                    return interview_view(turns, generation)
                 raise AdmissionConflictError("Interview changed.")
-            question = interview_view(turns)["question"]
+            question = interview_view(turns, generation)["question"]
             unit.add_interview_turn(actor.principal_id, len(turns), question, answer)
             unit.commit()
-        return interview_view([*turns, {"question": question, "answer": answer}])
+        return interview_view([*turns, {"question": question, "answer": answer}], generation)
 
     def own_profile(self, *, actor: SessionPrincipal):
         with self.repository.transaction() as unit:
