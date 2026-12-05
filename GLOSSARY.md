@@ -48,6 +48,10 @@ _Avoid_: setup, intake, signup flow
 
 ### Matching
 
+**Profile Summary**:
+A Member-reviewed description drawn from their private interview. The draft stays private until the Member approves that version for their Matches. A Block closes that pair’s access to the summary.
+_Avoid_: transcript, Values Profile
+
 **Match**:
 A pairing of two Members proposed for anonymous Conversation; its Conversation opens when both Members accept, and a declined Match is never proposed again. A Member has at most one pending Match, and a pair already introduced through a Conversation is not proposed again.
 _Avoid_: introduction, pairing, date

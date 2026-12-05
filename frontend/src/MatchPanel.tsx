@@ -7,6 +7,7 @@ type Match = {
   match_id: string; state: 'pending' | 'accepted' | 'declined'; decision: Choice | null;
   partner: { pseudonym: string; values_profile: Record<string, string | string[]> };
   conversation_id?: string;
+  profile_summary?: string;
 };
 
 function object(value: unknown): value is Record<string, unknown> {
@@ -35,9 +36,11 @@ function readMatch(value: unknown): Match {
     clean[label] = list;
   }
   if (typeof profile.about !== 'string') throw new Error('Invalid About');
+  if ('profile_summary' in value && typeof value.profile_summary !== 'string') throw new Error('Invalid summary');
   clean.About = profile.about;
   return { match_id: value.match_id, state: value.state, decision: value.decision,
     partner: { pseudonym: value.partner.pseudonym, values_profile: clean },
+    ...(typeof value.profile_summary === 'string' ? { profile_summary: value.profile_summary } : {}),
     ...(typeof value.conversation_id === 'string' ? { conversation_id: value.conversation_id } : {}) };
 }
 
@@ -164,6 +167,7 @@ export function MatchPanel({ active, onSessionExpired }: { active: boolean; onSe
           <button className="sheet-close" aria-label="Close Match details" autoFocus onClick={() => sheet.current?.close()}>×</button>
         </header>
         {selected && <>
+          {selected.profile_summary && <><h3>Profile Summary</h3><p>{selected.profile_summary}</p></>}
           {selected.state === 'pending' && <div className="match-safety">
             {reported.has(selected.match_id) && <p role="status">Report sent.</p>}
             {safetyAction === null && <>

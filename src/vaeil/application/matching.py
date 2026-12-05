@@ -19,6 +19,7 @@ class MatchView:
     decision: MatchDecision | None
     partner: PreRevealMemberView
     conversation_id: str | None
+    profile_summary: str | None
 
 
 class MatchingApplication:
@@ -67,8 +68,11 @@ class MatchingApplication:
     def _view(unit, match: Match, viewer_id: str) -> MatchView:
         index = match.participant_index(viewer_id)
         partner = unit.get_member(match.participant_ids[1 - index])
+        blocked = match.conversation_id is not None and unit.get_conversation(match.conversation_id).blocked
+        approved = None if blocked else unit.read_summary(partner.identity.member_id, "approved")
         return MatchView(match.match_id, match.state, match.decisions[index],
-                         PreRevealMemberView(partner.pseudonym, partner.values_profile), match.conversation_id)
+                         PreRevealMemberView(partner.pseudonym, partner.values_profile), match.conversation_id,
+                         approved["text"] if approved else None)
 
     def read_matches(self, *, actor) -> tuple[MatchView, ...]:
         with self.repository.transaction() as unit:

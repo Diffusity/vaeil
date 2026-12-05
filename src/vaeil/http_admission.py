@@ -14,6 +14,8 @@ from vaeil.domain.profile import InvalidValuesProfileError, ProfileDraftInput, p
 from vaeil.domain.repository import RepositoryError, ApplicationConflictError, InviteConflictError
 from vaeil.adapters.authentication import PasswordPolicyError, PasswordBusyError
 
+from vaeil.domain.summary import UnsafeSummaryError
+
 COOKIE = "vaeil_session"
 
 
@@ -26,6 +28,7 @@ def attach_admission_routes(app, provider, *, message_provider=None, reveal_prov
         return safe_response({"reason": "invalid_request"}, 400)
 
     errors = {
+        UnsafeSummaryError: (400, "unsafe_summary"),
         AuthenticationError: (401, "invalid_credentials"), AccessDeniedError: (403, "access_denied"),
         InvalidInviteError: (400, "invalid_invite"), InviteAlreadyRedeemedError: (409, "invite_used"),
         UnderageError: (400, "age_gate"), FutureDateOfBirthError: (400, "age_gate"),
@@ -131,6 +134,32 @@ def attach_admission_routes(app, provider, *, message_provider=None, reveal_prov
             raise HTTPException(400, detail="Invalid turn.")
         return safe_response(application.answer_interview(
             actor=principal, answer=answer.strip(), expected_turn=expected, generation=interview_generation(body)))
+
+    @app.get("/api/me/profile-summary")
+    def summaries(principal=Depends(actor), application=Depends(provider)):
+        return safe_response(application.own_summaries(actor=principal))
+
+    @app.post("/api/me/profile-summary/draft", dependencies=[Depends(check_origin)])
+    def draft_summary(body: dict = Body(...), principal=Depends(actor), application=Depends(provider)):
+        exact(body, {"base_version", "generation"}, {"answer", "correct_turn"})
+        base = body["base_version"]
+        if base is not None and not isinstance(base, str):
+            raise HTTPException(400, detail="Invalid base version.")
+        answer = body.get("answer")
+        if "answer" in body and (not isinstance(answer, str) or not 1 <= len(answer.strip()) <= 2000):
+            raise HTTPException(400, detail="Invalid correction answer.")
+        turn = body.get("correct_turn")
+        if "correct_turn" in body and (type(turn) is not int or turn < 0 or answer is None):
+            raise HTTPException(400, detail="Invalid correction target.")
+        return safe_response(application.generate_summary(actor=principal, generation=interview_generation(body),
+                             base_version=base, answer=answer.strip() if answer else None, correct_turn=turn))
+
+    @app.post("/api/me/profile-summary/approve", dependencies=[Depends(check_origin)])
+    def approve_summary(body: dict = Body(...), principal=Depends(actor), application=Depends(provider)):
+        exact(body, {"version"})
+        if not isinstance(body["version"], str) or not body["version"]:
+            raise HTTPException(400, detail="Invalid version.")
+        return safe_response(application.approve_summary(actor=principal, version=body["version"]))
 
     @app.get("/api/me/profile")
     def profile(principal=Depends(actor), application=Depends(provider)):
