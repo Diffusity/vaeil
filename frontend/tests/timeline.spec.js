@@ -13,6 +13,7 @@ test('reads older delivered Messages by date and returns to the latest Message',
   await expect(history.getByText('Timeline note 20.', { exact: true })).toBeVisible();
   await expect(history.getByText('Timeline note 01.', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Load older Messages' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Loaded 8 older Messages.' })).toBeVisible();
   const oldest = history.getByRole('article', { name: 'Your Message' }).filter({ hasText: 'Timeline note 01.' });
   const newest = history.getByRole('article', { name: 'Partner’s Message' }).filter({ hasText: 'Timeline note 20.' });
   await expect(oldest).toBeInViewport();
@@ -26,5 +27,6 @@ test('reads older delivered Messages by date and returns to the latest Message',
   expect(await newest.evaluate(el => el.getBoundingClientRect().left)).toBeLessThan(
     await oldest.evaluate(el => el.getBoundingClientRect().left));
   await page.getByRole('button', { name: 'Jump to recent' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Showing the most recent Messages.' })).toBeVisible();
   await expect(newest).toBeInViewport();
 });

@@ -62,7 +62,9 @@ export function ConversationPanel({ owner, conversationId, onUnauthorized }: { o
   const [retry, setRetry] = useState<{ message_id: string; text: string } | null>(null);
   const operation = useRef<AbortController | null>(null);
   const history = useRef<HTMLDivElement>(null);
+  const [historyNotice, setHistoryNotice] = useState('');
   const scrollToOldest = useRef(false);
+  const revealRecent = useRef(false);
   const unresolved = useRef<{ text: string; key: string } | null>(null);
   const conversationPath = `/api/conversations/${encodeURIComponent(conversationId)}`;
   const path = conversationPath + '/messages';
@@ -77,19 +79,20 @@ export function ConversationPanel({ owner, conversationId, onUnauthorized }: { o
     operation.current?.abort();
     setView({ blocked: true, delivered: [], attempts: [], hasOlder: false });
     updateDraft(''); setRetry(null); setConfirmingBlock(false); unresolved.current = null;
-    setError(''); setBusy(false); setBlocking(false);
+    setError(''); setHistoryNotice(''); setBusy(false); setBlocking(false);
   }, [updateDraft]);
 
   const begin = () => {
     operation.current?.abort();
+    setHistoryNotice('');
     const controller = new AbortController();
     operation.current = controller;
     return controller;
   };
-  const load = useCallback(async (before?: string) => {
+  const load = useCallback(async (before?: string, announceRecent = false) => {
     const controller = new AbortController();
     operation.current?.abort(); operation.current = controller;
-    setBusy(true); setError('');
+    setBusy(true); setError(''); setHistoryNotice('');
     try {
       const query = new URLSearchParams({ limit: String(pageSize + 1) });
       if (before) query.set('before', before);
@@ -100,8 +103,15 @@ export function ConversationPanel({ owner, conversationId, onUnauthorized }: { o
       const data = conversation(await response.json(), conversationId);
       if (!controller.signal.aborted) {
         scrollToOldest.current = Boolean(before);
+        revealRecent.current = announceRecent;
         setView(previous => before && previous && !data.blocked
           ? { ...data, delivered: [...data.delivered, ...previous.delivered] } : data);
+        if (!data.blocked && before) {
+          const count = data.delivered.length;
+          setHistoryNotice(count === 0 ? 'No older Messages.' : count === 1 ? 'Loaded 1 older Message.' : `Loaded ${count} older Messages.`);
+        } else if (!data.blocked && announceRecent) {
+          setHistoryNotice('Showing the most recent Messages.');
+        }
         if (data.blocked) {
           updateDraft(''); setRetry(null); setConfirmingBlock(false); unresolved.current = null;
         }
@@ -116,7 +126,12 @@ export function ConversationPanel({ owner, conversationId, onUnauthorized }: { o
   }, [load, storageKey, owner]);
   useLayoutEffect(() => {
     const log = history.current;
-    if (log) log.scrollTop = scrollToOldest.current ? 0 : log.scrollHeight;
+    if (!log) return;
+    log.scrollTop = scrollToOldest.current ? 0 : log.scrollHeight;
+    if (revealRecent.current) {
+      log.lastElementChild?.scrollIntoView({ block: 'nearest' });
+      revealRecent.current = false;
+    }
   }, [view?.delivered]);
 
   function remember(item: Receipt) {
@@ -203,9 +218,8 @@ export function ConversationPanel({ owner, conversationId, onUnauthorized }: { o
     {view && !view.blocked && <RevealPanel conversationId={conversationId} onUnauthorized={onUnauthorized} onClosed={closeView} />}
     <p>Messages are checked before delivery. Demo only — use fictional details.</p>
     <button disabled={busy} onClick={() => void load()}>Refresh Conversation</button>
-    {busy && <p role="status">Checking…</p>}
+    <p className="timeline-notice" role="status">{view?.blocked ? 'This Conversation is closed.' : busy ? 'Checking…' : historyNotice}</p>
     {error && <p role="alert">{error}</p>}
-    {view?.blocked && <p role="status">This Conversation is closed.</p>}
     {view && !view.blocked && <>
       {confirmingBlock ? <div aria-label="Confirm ending this Conversation">
         <p>Blocking ends this Conversation and prevents another Match with this Member.</p>
@@ -214,7 +228,7 @@ export function ConversationPanel({ owner, conversationId, onUnauthorized }: { o
       </div> : <button disabled={blocking} onClick={() => setConfirmingBlock(true)}>Block Conversation</button>}
       {view.delivered.length > 0 && <nav className="timeline-controls" aria-label="Message history">
         {view.hasOlder && <button disabled={busy} onClick={() => void load(view.delivered[0].message_id)}>Load older Messages</button>}
-        <button disabled={busy} onClick={() => void load()}>Jump to recent</button>
+        <button disabled={busy} onClick={() => void load(undefined, true)}>Jump to recent</button>
       </nav>}
       <div role="log" aria-label="Delivered Messages" className="delivery-timeline" ref={history} tabIndex={0} aria-live="off">
         {view.delivered.length === 0 && <p>No delivered Messages yet.</p>}

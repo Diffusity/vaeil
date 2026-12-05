@@ -9,3 +9,4 @@
 .delivery-bubble.from-self { margin-inline-start: auto; background: #284c3c; color: white; border-radius: 14px 2px 14px 14px; }
 .delivery-bubble p { margin: 0; }
 .delivery-bubble time { display: block; margin-top: .2rem; font-size: .75rem; text-align: end; font-variant-numeric: tabular-nums; }
+.timeline-notice:empty { margin: 0; }
