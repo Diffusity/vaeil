@@ -171,6 +171,10 @@ def row_to_member(row) -> d.Member:
 
 
 class SqlUnitOfWork:
+    def list_private_photo_ids(self, owner_id: str) -> list[str]:
+        photos = select(private_photos.c.photo_id).where(private_photos.c.owner_id == owner_id)
+        return list(self._execute(photos.order_by(private_photos.c.photo_id)).scalars())
+
     def add_private_photo(self, owner_id: str, photo_id: str, media_type: str, content: bytes) -> None:
         self._execute(insert(private_photos).values(owner_id=owner_id, photo_id=photo_id,
                                                     media_type=media_type, content=content))

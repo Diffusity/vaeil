@@ -1,0 +1,11 @@
+.private-photos { padding: 18px 0; border-top: 2px solid #285960; }
+.private-photos h2 { margin: 0; font: 600 24px/1.2 system-ui, sans-serif; }
+.private-photos p { margin: 8px 0; }
+.photo-picker { display: grid; justify-items: start; gap: 6px; font-weight: 600; }
+.photo-picker input { max-width: 100%; padding: 0; }
+.photo-picker input::file-selector-button, .private-photos button { color: #fff; background: #254f56; border: 0; border-radius: 6px; padding: 8px 12px; }
+.photo-hint { color: #545b5e; font-size: .85rem; }
+.photo-grid { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(120px, 100%), 1fr)); gap: 12px; margin: 16px 0; padding: 0; }
+.photo-grid li { min-width: 0; }
+.photo-grid img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 6px; }
+.photo-pending { display: grid; align-content: center; gap: 6px; padding: 10px; border: 1px dashed #6b8589; overflow-wrap: anywhere; }

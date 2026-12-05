@@ -3,6 +3,7 @@ import { ConversationPanel } from './ConversationPanel';
 import { MatchPanel } from './MatchPanel';
 import { InterviewPanel } from './InterviewPanel';
 import { ProfileForm } from './ProfileForm';
+import { PhotoCollection } from './PhotoCollection';
 import avatar from './assets/member/avatar.png';
 import banner from './assets/member/banner.gif';
 import stillBanner from './assets/member/banner.png';
@@ -70,6 +71,7 @@ export function MemberApp({ principalId, onSessionExpired, onSignOut, busy, erro
     {profileVisited && !conversationId && <div className="member-profile" hidden={view !== 'profile'}>
         <p>Your membership is approved.</p>
         <ProfileForm onSessionExpired={onSessionExpired} />
+        <PhotoCollection key={principalId} onSessionExpired={onSessionExpired} />
         {view === 'profile' && <InterviewPanel onSessionExpired={onSessionExpired} />}
       </div>}
     {conversationId ? <ConversationPanel owner={principalId} conversationId={conversationId} onUnauthorized={onSessionExpired} />

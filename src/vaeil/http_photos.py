@@ -1,6 +1,7 @@
 """Private Member photo uploads and authenticated full-size views."""
 from asyncio import Semaphore
 from io import BytesIO
+from uuid import UUID
 
 from fastapi import Depends, Request, Response
 from PIL import Image
@@ -48,10 +49,20 @@ def attach_photo_routes(app, provider, *, actor, check_origin, safe_response):
             if not await run_in_threadpool(is_decodable_photo, image, image_format):
                 return safe_response({"reason": "invalid_photo"}, 400)
 
-        photo_id = await run_in_threadpool(application.upload_private_photo, principal, media_type, image)
+        upload_key = request.headers.get("idempotency-key")
+        if upload_key is not None:
+            try:
+                upload_key = str(UUID(upload_key))
+            except ValueError:
+                return safe_response({"reason": "invalid_upload_key"}, 400)
+        photo_id = await run_in_threadpool(application.upload_private_photo, principal, media_type, image, upload_key)
         response = safe_response({"photo_id": photo_id}, 201)
         response.headers["Location"] = f"/api/me/photos/{photo_id}"
         return response
+
+    @app.get("/api/me/photos")
+    def collection(principal=Depends(actor), application=Depends(provider)):
+        return safe_response({"photos": application.list_private_photos(principal)}, 200)
 
     @app.get("/api/me/photos/{photo_id}")
     def view(photo_id: str, principal=Depends(actor), application=Depends(provider)):
