@@ -165,10 +165,32 @@ class AdmissionApplication:
             self._require(unit, actor, Role.MEMBER)
             return unit.read_private_photo(actor.principal_id, photo_id)
 
-    def list_private_photos(self, actor) -> list[str]:
+    def list_private_photos(self, actor):
         with self.repository.transaction() as unit:
             self._require(unit, actor, Role.MEMBER)
-            return unit.list_private_photo_ids(actor.principal_id)
+            return {"photos": unit.list_private_photo_ids(actor.principal_id),
+                    "primary_photo_id": unit.primary_photo_id(actor.principal_id)}
+
+    def designate_photo(self, actor, photo_id: str) -> bool:
+        with self.repository.transaction() as unit:
+            self._require(unit, actor, Role.MEMBER)
+            changed = unit.designate_photo(actor.principal_id, photo_id)
+            unit.commit()
+            return changed
+
+    def replace_private_photo(self, actor, photo_id: str, media_type: str, content: bytes) -> bool:
+        with self.repository.transaction() as unit:
+            self._require(unit, actor, Role.MEMBER)
+            changed = unit.replace_private_photo(actor.principal_id, photo_id, media_type, content)
+            unit.commit()
+            return changed
+
+    def remove_private_photo(self, actor, photo_id: str) -> bool:
+        with self.repository.transaction() as unit:
+            self._require(unit, actor, Role.MEMBER)
+            removed = unit.remove_private_photo(actor.principal_id, photo_id)
+            unit.commit()
+            return removed
 
     def _require(self, unit, actor, role):
         principal = unit.get_principal(actor.principal_id) if isinstance(actor, SessionPrincipal) else None
