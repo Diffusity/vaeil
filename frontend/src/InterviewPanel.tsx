@@ -12,6 +12,7 @@ export function InterviewPanel({ onSessionExpired }: { onSessionExpired: () => v
   const confirmDelete = useRef<HTMLDialogElement>(null);
   const composer = useRef<HTMLTextAreaElement>(null);
   const active = useRef<AbortController | null>(null);
+  const lastGeneration = useRef<number | null>(null);
   const expired = useRef(onSessionExpired);
   expired.current = onSessionExpired;
 
@@ -41,8 +42,10 @@ export function InterviewPanel({ onSessionExpired }: { onSessionExpired: () => v
       if (!response.ok) throw new Error();
       const next: Interview = await response.json();
       if (controller.signal.aborted) return;
+      const generationChanged = lastGeneration.current !== null && lastGeneration.current !== next.generation;
+      lastGeneration.current = next.generation;
       setInterview(next);
-      if (method !== 'GET') setAnswer('');
+      if (method !== 'GET' || generationChanged) setAnswer('');
       if (method === 'DELETE') setNotice('Your transcript was deleted.');
     } catch {
       if (!controller.signal.aborted) setError('Your interview request could not be confirmed. Refresh and try again.');
