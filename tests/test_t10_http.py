@@ -17,8 +17,23 @@ def review_explanation(client, match_id):
     assert client.post(path + "/acknowledge", json={"version": opened.json()["version"]}).status_code == 204
 
 
-def client_for(repo):
-    chat, _, _ = setup(repo)
+def seed_matching_publication(unit, owner):
+    for index in range(6):
+        unit.add_private_photo(owner, f"{owner}-photo-{index}", "image/png", b"fixture")
+    unit.replace_summary(owner, "approved", {"version": f"fixture-{owner}", "text": "Enjoys quiet afternoons."})
+
+
+def setup_matching(repo):
+    fixture = setup(repo)
+    with repo.transaction() as unit:
+        for owner in ("a", "b", "c"):
+            seed_matching_publication(unit, owner)
+        unit.commit()
+    return fixture
+
+
+def client_for(repo, *, published=True):
+    chat, _, _ = (setup_matching if published else setup)(repo)
     return TestClient(create_app(admission_application=app_for(repo), message_application=chat),
                       base_url="https://testserver", headers={"Origin": "https://testserver"})
 
@@ -40,7 +55,7 @@ def test_admin_proposes_only_anonymous_match_and_both_must_accept(repository_url
         response = client.get("/api/me/matches")
         assert response.status_code == 200 and response.headers["cache-control"] == "no-store"
         match, = response.json()["matches"]
-        assert set(match) == {"match_id", "state", "decision", "partner"}
+        assert set(match) == {"match_id", "state", "decision", "partner", "profile_summary"}
         assert set(match["partner"]) == {"pseudonym", "values_profile"}
         assert match["partner"]["pseudonym"] == "Star"
         for canary in ("PrivateCanary", "c@example.invalid", "1987-03-14", "9876543210"):
@@ -123,7 +138,7 @@ def test_concurrent_batches_and_retried_accepts_create_only_one_match_and_conver
             return tuple(workers.map(run, (left, right)))
 
     with open_repository(repository_url) as repo:
-        chat, actors, _ = setup(repo)
+        chat, actors, _ = setup_matching(repo)
         matching = MatchingApplication(repo, tokens=chat.tokens)
         with repo.transaction() as unit:
             unit.store_conversation(replace(unit.get_conversation("ab"), revealed=True))
@@ -174,7 +189,7 @@ def test_stale_slot_does_not_record_acceptance_and_pair_can_retry(repository_url
     from vaeil.domain.matching import MatchConflictError, MatchDecision
 
     with open_repository(repository_url) as repo:
-        chat, actors, _ = setup(repo)
+        chat, actors, _ = setup_matching(repo)
         matching = MatchingApplication(repo, tokens=chat.tokens)
         with repo.transaction() as unit:
             unit.store_conversation(replace(unit.get_conversation("ab"), revealed=True))
@@ -229,7 +244,7 @@ def test_simultaneous_distinct_members_accept_one_new_conversation(repository_ur
     from vaeil.domain.matching import MatchDecision
 
     with open_repository(repository_url) as repo:
-        chat, actors, _ = setup(repo)
+        chat, actors, _ = setup_matching(repo)
         matching = MatchingApplication(repo, tokens=chat.tokens)
         with repo.transaction() as unit:
             unit.store_conversation(replace(unit.get_conversation("ab"), revealed=True))

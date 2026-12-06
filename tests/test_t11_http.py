@@ -188,6 +188,12 @@ def test_block_and_reports_roll_back_on_audit_failure_and_serialize_retries(repo
             assert kinds.count("report_submitted") == 1
             assert sum(k in {"report_rejected", "report_approved"} for k in kinds) == 1
 
+        from test_t10_http import seed_matching_publication
+
+        with repo.transaction() as unit:
+            for owner in ("a", "b", "c"):
+                seed_matching_publication(unit, owner)
+            unit.commit()
         matching = MatchingApplication(repo, tokens=messages.tokens)
         assert matching.propose_matches(actor=admin) == 1
         proposal, = matching.read_matches(actor=a)

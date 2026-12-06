@@ -3,18 +3,18 @@ from dataclasses import replace
 from test_t10_http import client_for, review_explanation
 from test_t7_http import login
 from vaeil.adapters.persistence import open_repository
+from vaeil.domain.matching import Match
 
 pytest_plugins = ["test_repository_contract"]
 
 
 def test_only_the_approved_summary_reaches_a_match(repository_url):
     path = "/api/me/profile-summary"
-    with open_repository(repository_url) as repo, client_for(repo) as client:
+    with open_repository(repository_url) as repo, client_for(repo, published=False) as client:
         with repo.transaction() as unit:
             unit.store_conversation(replace(unit.get_conversation("ab"), revealed=True))
+            unit.create_match(Match("legacy-summary", ("a", "c")))
             unit.commit()
-        login(client, "admin")
-        assert client.post("/api/admin/matches", json={}).json() == {"created": 1}
         login(client, "a")
         answer = "I enjoy cooking noodles with friends. My private memory stays in the interview."
         assert client.post("/api/me/interview/answers", json={"answer": answer}).status_code == 200
@@ -46,7 +46,7 @@ def test_rejected_drafts_and_transcript_erasure_preserve_only_already_approved_t
     path = "/api/me/profile-summary"
     interview = "/api/me/interview"
     initial = {"generation": 0, "base_version": None}
-    with open_repository(repository_url) as repo, client_for(repo) as client:
+    with open_repository(repository_url) as repo, client_for(repo, published=False) as client:
         login(client, "a")
         assert client.post(path + "/draft", json=initial).status_code == 409
         private = "Reach me at owner@example.invalid"
@@ -67,12 +67,11 @@ def test_rejected_drafts_and_transcript_erasure_preserve_only_already_approved_t
 
 
 def test_blocked_partner_cannot_read_later_summary_by_listing_or_replaying_accept(repository_url):
-    with open_repository(repository_url) as repo, client_for(repo) as client:
+    with open_repository(repository_url) as repo, client_for(repo, published=False) as client:
         with repo.transaction() as unit:
             unit.store_conversation(replace(unit.get_conversation("ab"), revealed=True))
+            unit.create_match(Match("legacy-block", ("a", "c")))
             unit.commit()
-        login(client, "admin")
-        assert client.post("/api/admin/matches", json={}).json() == {"created": 1}
         for member in ("c", "a"):
             login(client, member)
             match, = client.get("/api/me/matches").json()["matches"]
@@ -96,7 +95,7 @@ def test_blocked_partner_cannot_read_later_summary_by_listing_or_replaying_accep
 
 def test_correcting_one_answer_keeps_other_interview_topics_in_the_draft(repository_url):
     path = "/api/me/profile-summary"
-    with open_repository(repository_url) as repo, client_for(repo) as client:
+    with open_repository(repository_url) as repo, client_for(repo, published=False) as client:
         login(client, "a")
         for answer in ["I enjoy pottery.", "I value patience.", "I like birdwatching."]:
             assert client.post("/api/me/interview/answers", json={"answer": answer}).status_code == 200
