@@ -6,3 +6,5 @@ A three-answer interview also exposed truncation of the oldest topic. Generation
 
 Six SQLite cases covering summary and interview behavior passed, along with the two-answer Chromium browser journey, TypeScript checks and the production build. The six corresponding PostgreSQL cases were skipped locally.
 The final standard local Python suite passed 759 tests and skipped 169 PostgreSQL variants. The updated browser correction test passed in Edge.
+
+Follow-up review exposed a dead end when two answers contained identifying details. The new HTTP case failed with 400 on the first safe correction. Valid corrections now save privately across requests while unsafe remaining inputs prevent publication. The focused summary suite passed five SQLite cases after the fix.

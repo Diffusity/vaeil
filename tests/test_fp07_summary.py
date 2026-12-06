@@ -111,3 +111,20 @@ def test_correcting_one_answer_keeps_other_interview_topics_in_the_draft(reposit
         assert all(topic in revised["text"] for topic in ["cycling", "kindness", "birdwatching"])
         assert "pottery" not in revised["text"]
         assert "patience" not in revised["text"]
+
+
+def test_member_can_repair_two_unsafe_answers_without_deleting_the_interview(repository_url):
+    path = "/api/me/profile-summary/draft"
+    initial = {"generation": 0, "base_version": None}
+    with open_repository(repository_url) as repo, client_for(repo) as client:
+        login(client, "a")
+        for answer in ("Email me at first@example.invalid", "Email me at second@example.invalid"):
+            assert client.post("/api/me/interview/answers", json={"answer": answer}).status_code == 200
+        assert client.post(path, json=initial).status_code == 400
+        corrected = client.post(path, json={**initial, "correct_turn": 0, "answer": "I enjoy pottery."})
+        assert corrected.status_code == 200
+        assert corrected.json() == {"draft": None, "approved": None, "needs_correction": True}
+        revised = client.post(path, json={**initial, "correct_turn": 1, "answer": "I value patience."})
+        assert revised.status_code == 200
+        assert revised.json()["draft"]["text"] == "Enjoys pottery. Values patience."
+        assert revised.json()["approved"] is None
