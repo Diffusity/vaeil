@@ -281,7 +281,11 @@ function move(route) {
   window.scrollTo(0,0);
 }
 function stay(message='') {
-  render();
+  const action = document.activeElement?.dataset.action;
+  render(false);
+  const replacement = action && Array.from(screen.querySelectorAll('button[data-action]'))
+    .find(button => button.dataset.action === action && !button.disabled);
+  (replacement || document.getElementById('title')).focus({preventScroll:true});
   announce.textContent=message;
 }
 function answer(value) {

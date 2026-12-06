@@ -16,6 +16,9 @@ test('walks through a fictional Match on the live app origin without API writes'
   await page.getByRole('textbox', { name: 'Message' }).fill('What book are you reading?');
   await page.getByRole('button', { name: 'Send Message' }).click();
   await expect(page.getByRole('list', { name: 'Messages' })).toContainText('What book are you reading?');
+  await page.getByRole('button', { name: 'Start voice call' }).click();
+  await page.getByRole('button', { name: 'Mute', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Unmute', exact: true })).toBeFocused();
   await page.getByRole('button', { name: 'Reset demo' }).click();
   await expect(page.getByRole('heading', { name: 'A Match to consider' })).toBeVisible();
   expect(requests).toEqual([]);
