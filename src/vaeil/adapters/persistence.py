@@ -8,7 +8,7 @@ from sqlalchemy import LargeBinary
 from vaeil.domain.authentication import (PrincipalRecord, ApplicationRecord, Role, AdmissionStatus, AdmissionDecision, AdmissionConflictError, normalize_login_email)
 
 from sqlalchemy import UniqueConstraint, Boolean, Column, DDL, Date, ForeignKey, JSON, MetaData, String, Table, create_engine, event, delete, insert, select, update
-from sqlalchemy import Integer
+from sqlalchemy import ForeignKeyConstraint, Integer
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from vaeil import domain as d
@@ -49,12 +49,26 @@ interview_generations = Table(
     Column("owner_id", String, ForeignKey("principals.principal_id", ondelete="CASCADE"), primary_key=True),
     Column("generation", Integer, nullable=False),
 )
+profile_summaries = Table(
+    "profile_summaries", metadata,
+    Column("owner_id", String, ForeignKey("principals.principal_id", ondelete="CASCADE"), primary_key=True),
+    Column("status", String, primary_key=True),
+    Column("version", String, nullable=False), Column("text", String, nullable=False),
+)
 interview_turns = Table(
     "interview_turns", metadata,
     Column("owner_id", String, ForeignKey("principals.principal_id", ondelete="CASCADE"), primary_key=True),
     Column("ordinal", Integer, primary_key=True),
     Column("question", String, nullable=False),
     Column("answer", String, nullable=False),
+)
+interview_corrections = Table(
+    "interview_corrections", metadata,
+    Column("owner_id", String, primary_key=True),
+    Column("ordinal", Integer, primary_key=True),
+    Column("correct_turn", Integer, nullable=False),
+    ForeignKeyConstraint(["owner_id", "ordinal"], ["interview_turns.owner_id", "interview_turns.ordinal"],
+                         ondelete="CASCADE"),
 )
 matches = Table(
     "matches", metadata,
@@ -252,12 +266,29 @@ class SqlUnitOfWork:
         statement = select(interview_turns.c.question, interview_turns.c.answer).where(
             interview_turns.c.owner_id == owner_id
         ).order_by(interview_turns.c.ordinal)
-        return [dict(row) for row in self._execute(statement).mappings()]
+        turns = [dict(row) for row in self._execute(statement).mappings()]
+        for ordinal, target in self._execute(select(interview_corrections.c.ordinal, interview_corrections.c.correct_turn)
+                                             .where(interview_corrections.c.owner_id == owner_id)):
+            turns[ordinal]["correct_turn"] = target
+        return turns
 
-    def add_interview_turn(self, owner_id, ordinal, question, answer):
+    def read_summary(self, owner_id, status):
+        row = self._execute(select(profile_summaries.c.version, profile_summaries.c.text).where(
+            profile_summaries.c.owner_id == owner_id, profile_summaries.c.status == status)).mappings().first()
+        return dict(row) if row is not None else None
+
+    def replace_summary(self, owner_id, status, summary):
+        self._execute(delete(profile_summaries).where(
+            profile_summaries.c.owner_id == owner_id, profile_summaries.c.status == status))
+        if summary is not None:
+            self._execute(insert(profile_summaries).values(owner_id=owner_id, status=status, **summary))
+
+    def add_interview_turn(self, owner_id, ordinal, question, answer, *, correct_turn=None):
         self._execute(insert(interview_turns).values(
             owner_id=owner_id, ordinal=ordinal, question=question, answer=answer,
         ))
+        if correct_turn is not None:
+            self._execute(insert(interview_corrections).values(owner_id=owner_id, ordinal=ordinal, correct_turn=correct_turn))
 
     def interview_generation(self, owner_id: str) -> int:
         return self._execute(select(interview_generations.c.generation).where(

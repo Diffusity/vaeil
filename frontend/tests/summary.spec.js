@@ -1,0 +1,33 @@
+import { test, expect } from '@playwright/test';
+
+test('Member reviews a draft, corrects it, and approves the replacement', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await page.getByLabel('Email', { exact: true }).fill('browser-b@example.invalid');
+  await page.getByLabel('Password', { exact: true }).fill('Fictional chat password');
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.getByRole('button', { name: 'Your profile' }).click();
+  const interview = page.getByRole('region', { name: 'Private interview' });
+  await interview.getByRole('textbox').fill('I enjoy cooking noodles with friends.');
+  await interview.getByRole('button', { name: 'Save answer' }).click();
+  await expect(interview.getByRole('textbox')).toHaveValue('');
+  await interview.getByRole('textbox').fill('I value patience.');
+  await interview.getByRole('button', { name: 'Save answer' }).click();
+  await expect(interview.getByRole('textbox')).toHaveValue('');
+  const summary = page.getByRole('region', { name: 'Profile Summary', exact: true });
+  await summary.getByRole('button', { name: 'Generate draft' }).click({ timeout: 3500 });
+  const first = 'Enjoys cooking noodles with friends. Values patience.';
+  await expect(summary.getByLabel('Private draft')).toHaveText(first);
+  await summary.getByRole('button', { name: 'Approve and publish' }).click();
+  await expect(summary.getByLabel('Published summary')).toHaveText(first);
+  await summary.getByRole('button', { name: 'Request a correction' }).click();
+  await summary.getByLabel('Answer to correct').selectOption({ label: '1. I enjoy cooking noodles with friends.' });
+  await summary.getByRole('textbox').fill('I prefer pottery on the weekend.');
+  await summary.getByRole('button', { name: 'Generate revised draft' }).click();
+  const revised = 'Prefers pottery on the weekend. Values patience.';
+  await expect(summary.getByLabel('Private draft')).toHaveText(revised);
+  await expect(summary.getByLabel('Published summary')).toHaveText(first);
+  await summary.getByRole('button', { name: 'Approve and publish' }).click();
+  await page.reload();
+  await expect(summary.getByLabel('Published summary')).toHaveText(revised);
+});

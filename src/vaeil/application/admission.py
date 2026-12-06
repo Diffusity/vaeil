@@ -5,6 +5,7 @@ import hashlib
 from vaeil.domain import Applicant, Invite, MemberIdentity, Verdict, redeem_invite, vet
 from vaeil.domain.admission import validate_application_note
 from vaeil.domain.interview import interview_view
+from vaeil.domain.summary import UnsafeSummaryError, check_summary, draft_summary
 from vaeil.domain.authentication import (PrincipalRecord, ApplicationRecord, Role, AdmissionStatus,
                                          AdmissionDecision, AdmissionConflictError, AuthenticationError, AccessDeniedError,
                                          normalize_login_email)
@@ -254,6 +255,7 @@ class AdmissionApplication:
                     return interview_view([], current)
                 raise AdmissionConflictError("Interview changed.")
             unit.delete_interview_turns(owner, current)
+            unit.replace_summary(owner, "draft", None)
             unit.commit()
             return interview_view([], current + 1)
 
@@ -271,6 +273,68 @@ class AdmissionApplication:
             unit.add_interview_turn(actor.principal_id, len(turns), question, answer)
             unit.commit()
         return interview_view([*turns, {"question": question, "answer": answer}], generation)
+
+    @staticmethod
+    def _summaries(unit, owner):
+        return {status: unit.read_summary(owner, status) for status in ("draft", "approved")}
+
+    def own_summaries(self, *, actor):
+        with self.repository.transaction() as unit:
+            self._require(unit, actor, Role.MEMBER)
+            return self._summaries(unit, actor.principal_id)
+
+    def generate_summary(self, *, actor, generation, base_version, answer, correct_turn=None):
+        with self.repository.transaction() as unit:
+            principal = self._require(unit, actor, Role.MEMBER)
+            owner = actor.principal_id
+            state = self._summaries(unit, owner)
+            current = state["draft"] or state["approved"]
+            if (current and current["version"]) != base_version or unit.interview_generation(owner) != generation:
+                raise AdmissionConflictError("The interview or summary changed.")
+            if current and answer is None:
+                raise AdmissionConflictError("Answer the correction question first.")
+            turns = unit.interview_turns(owner)
+            if not turns:
+                raise AdmissionConflictError("Save an interview answer first.")
+            answers = {}
+            for ordinal, turn in enumerate(turns):
+                answers[turn.get("correct_turn", ordinal)] = turn["answer"]
+            if answer is not None:
+                if correct_turn is None and len(answers) == 1:
+                    correct_turn = next(iter(answers))
+                if correct_turn not in answers:
+                    raise AdmissionConflictError("Select the interview answer to correct.")
+                answers[correct_turn] = answer
+            try:
+                text = draft_summary(answers.values(), principal.identity)
+            except UnsafeSummaryError:
+                if answer is None:
+                    raise
+                draft_summary((answer,), principal.identity)
+                text = None
+            if answer is not None:
+                unit.add_interview_turn(owner, len(turns), f"What would you like to say instead for answer {correct_turn + 1}?",
+                                        answer, correct_turn=correct_turn)
+            state["draft"] = {"version": self.tokens.new_id(), "text": text} if text is not None else None
+            unit.replace_summary(owner, "draft", state["draft"])
+            unit.commit()
+            return {**state, "needs_correction": True} if text is None else state
+
+    def approve_summary(self, *, actor, version):
+        with self.repository.transaction() as unit:
+            principal = self._require(unit, actor, Role.MEMBER)
+            owner = actor.principal_id
+            state = self._summaries(unit, owner)
+            draft = state["draft"]
+            if state["approved"] and state["approved"]["version"] == version:
+                return state
+            if draft is None or draft["version"] != version:
+                raise AdmissionConflictError("Review the current draft before publishing.")
+            check_summary(draft["text"], principal.identity)
+            unit.replace_summary(owner, "approved", draft)
+            unit.replace_summary(owner, "draft", None)
+            unit.commit()
+            return {"approved": draft, "draft": None}
 
     def own_profile(self, *, actor: SessionPrincipal):
         with self.repository.transaction() as unit:

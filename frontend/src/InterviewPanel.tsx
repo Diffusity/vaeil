@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
+import { ProfileSummary } from './ProfileSummary';
 
-type Interview = { question: string; transcript: { question: string; answer: string }[]; generation: number };
+type Interview = { question: string; transcript: { question: string; answer: string; correct_turn?: number }[]; generation: number };
 
 export function InterviewPanel({ onSessionExpired }: { onSessionExpired: () => void }) {
   const [interview, setInterview] = useState<Interview | null>(null);
@@ -68,7 +69,7 @@ export function InterviewPanel({ onSessionExpired }: { onSessionExpired: () => v
     if (!busy && answer.trim()) void request('POST');
   }
 
-  return <section aria-labelledby="interview-title">
+  return <><section aria-labelledby="interview-title">
     <h2 id="interview-title">Private interview</h2>
     {error && <p role="alert">{error} <button type="button" onClick={() => void request('GET')}>Refresh interview</button></p>}
     {notice && <p role="status">{notice}</p>}
@@ -92,5 +93,9 @@ export function InterviewPanel({ onSessionExpired }: { onSessionExpired: () => v
         <button type="submit" disabled={busy || !answer.trim()}>Save answer</button>
       </form>
     </>}
-  </section>;
+  </section>
+    {interview && <ProfileSummary key={interview.generation} generation={interview.generation}
+      transcript={interview.transcript} onCorrected={() => void request('GET')}
+      onSessionExpired={onSessionExpired} />}
+  </>;
 }

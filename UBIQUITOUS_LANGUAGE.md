@@ -27,6 +27,7 @@ The words the product is about. Same format as the IT643 labs; this file is part
 | ---- | ---------- | ---------------- | ---------------- |
 | **Match** | A pairing of two Members proposed for anonymous Conversation; its Conversation opens when both Members accept, and a declined Match is never proposed again. A Member has at most one pending Match, and a pair already introduced through a Conversation is not proposed again. | introduction, pairing, date | `src/vaeil/domain/matching.py:48`, `src/vaeil/application/matching.py:73` |
 | **Icebreaker** | A short, AI-written opening line offered to a Match to help start the Conversation. | prompt, opener, pickup line | _(absent)_ |
+| **Profile Summary** | A Member-reviewed description drawn from their private interview. The draft stays private until the Member approves that version for their Matches. A Block closes that pair’s access to the summary. | transcript, Values Profile | `src/vaeil/domain/summary.py:20`, `src/vaeil/application/matching.py:68` |
 | **Engagement Threshold** | The condition that makes a pair eligible to be offered a Reveal: at least 20 delivered Messages, including Escalated, at least 5 delivered by each Member, and at least 72 elapsed hours since the first delivered Message; Withheld does not count. | milestone, quota | `src/vaeil/domain/reveal.py:64` |
 
 ## Conversation & safety

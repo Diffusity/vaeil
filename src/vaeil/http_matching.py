@@ -11,6 +11,8 @@ def match_payload(view):
                    partner=serialize_member_view(view.partner))
     if view.conversation_id is not None:
         payload["conversation_id"] = view.conversation_id
+    if view.profile_summary is not None:
+        payload["profile_summary"] = view.profile_summary
     return payload
 
 
