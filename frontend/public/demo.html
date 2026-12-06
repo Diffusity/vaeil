@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#faf6ec">
+<title>Vaeil · Interactive demo</title>
+<style>
+  :root{font:16px/1.5 "Segoe UI",sans-serif;color:#252b22;background:#e8ebe1;--paper:#faf6ec;--ink:#252b22;--soft:#505b4e;--forest:#344b32;--dark:#253e2d;--sage:#e8eddf;--line:#d4d9c8;--rose:#f6eaeb;--rose-line:#dcc4cd;--rose-ink:#5e3f51;--plum:#3c2636}
+  *{box-sizing:border-box} body{margin:0} h1,h2,h3,p,ul,ol{margin:0} button,input,textarea,select{font:inherit;color:inherit} button{cursor:pointer} button:disabled{cursor:default;opacity:.62} [hidden]{display:none!important}
+  :focus-visible{outline:3px solid #42644d;outline-offset:3px} ::selection{background:#ded0da;color:var(--plum)}
+  .studio{max-width:1540px;margin:auto;padding:22px clamp(10px,3vw,44px) 40px}
+  .tools{display:flex;justify-content:space-between;align-items:end;gap:12px 20px;flex-wrap:wrap;margin-bottom:15px}
+  .tools h1,.wordmark,h2,h3,.prominent{font-family:Georgia,serif;letter-spacing:-.035em;font-weight:400}
+  .tools h1{font-size:1.55rem}.tools p,.muted,small{color:var(--soft)} .tools p,small{font-size:.85rem}.tools a{color:var(--forest);font-size:.85rem;font-weight:650}
+  .controls{display:flex;align-items:end;gap:8px;flex-wrap:wrap}.controls label{display:grid;font-size:.77rem;font-weight:650}
+  .controls button,.controls select{min-height:42px;border:1px solid #a2af9d;border-radius:8px;background:#f5f7ef;padding:6px 9px;max-width:100%}
+  .stage{container-type:inline-size;margin:auto;width:100%;max-width:1330px}
+  .stage[data-device=phone]{max-width:390px}.stage[data-device=tablet]{max-width:820px}.stage[data-device=desktop]{max-width:1330px}
+  .shell{background:var(--paper);border:1px solid #abb6a4;border-radius:22px;min-height:650px;overflow:clip;display:flex;flex-direction:column}
+  .apphead{padding:14px clamp(16px,3cqw,35px);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .wordmark{font-size:2rem;line-height:1}.apphead .context{font-size:.84rem;color:var(--soft)}
+  .layout{display:flex;flex-direction:column;flex:1;min-width:0}.screen{padding:22px clamp(15px,4cqw,50px) 30px;flex:1;min-width:0;order:-1}
+  .nav{display:flex;flex-wrap:wrap;gap:3px;padding:7px 10px;border-top:1px solid var(--line);background:#f6f3e9}
+  .nav button{flex:1;background:none;border:0;border-radius:10px;color:var(--soft);min-height:43px;padding:5px 7px;font-size:.82rem;font-weight:650}
+  .nav button[aria-current=page],.nav button:hover{background:var(--sage);color:var(--forest)}
+  .intro{display:grid;gap:8px;margin-bottom:18px}.intro p{max-width:60ch;color:var(--soft)}
+  h2{font-size:clamp(2.12rem,6cqw,3.65rem);line-height:1.03;text-wrap:balance}
+  h3{font-size:1.65rem;line-height:1.12}.prominent{font-size:1.45rem;line-height:1.16}
+  .stack{display:grid;gap:13px;align-content:start;min-width:0}.columns{display:grid;gap:16px;align-items:start}.columns>*{min-width:0}
+  .card,.note,.dark,.reveal,.thread,.voice-art{border-radius:15px;padding:15px;min-width:0}
+  .card,.thread{border:1px solid var(--line);background:#f5f1e5}.note{background:var(--rose);border:1px solid var(--rose-line);color:var(--rose-ink);font-size:.9rem}
+  .note strong,.notice-row strong{display:block;color:inherit}.with-mark{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center}
+  .dark,.voice-art{background:var(--dark);color:#f9f7e9}.dark p,.voice-art p{color:#dbe6d5}.dark .button{background:#f3f1df;color:#263c28;border-color:#f3f1df}.dark .button.secondary{background:transparent;color:#f3f1df}
+  .hero{padding:clamp(19px,4cqw,36px);display:grid;align-items:center;gap:16px}.hero h2{max-width:12ch}.hero .button{justify-self:start}
+  .fold{height:112px;position:relative;display:grid;place-items:center;border-radius:10px;background:radial-gradient(ellipse at 56% 48%,#57724e,#2c4631 73%);isolation:isolate}
+  .fold::before,.fold::after{content:"";position:absolute;z-index:-1;width:74px;height:57px;border-radius:52px 7px 49px 7px;background:linear-gradient(133deg,#edf0d7,#a9be8c);border:1px solid #dae5c5;box-shadow:0 7px 14px #192c1a70;transform:translateX(-20px) rotate(-21deg)}
+  .fold::after{transform:translateX(20px) rotate(21deg);background:linear-gradient(45deg,#91af7a,#e1ebc0)}
+  .contour{--size:23px;--spread:7px;display:grid;place-items:center;width:40px;height:32px;color:#865268}
+  .contour::before,.contour::after{content:"";grid-area:1/1;width:var(--size);height:calc(var(--size) * .78);border:1px solid currentColor;border-radius:72% 10% 72% 10%;transform:translateX(var(--offset)) rotate(var(--spin))}
+  .contour::before{--offset:calc(-1 * var(--spread));--join:-4px;--spin:-28deg}.contour::after{--offset:var(--spread);--join:4px;--spin:28deg}
+  .reveal.complete{background:var(--plum);color:#fff3f3}.reveal.complete .contour{--size:38px;width:63px;height:47px;color:#eebfcd}
+  .reveal.complete .contour::before,.reveal.complete .contour::after{transform:translateX(var(--join)) rotate(var(--spin));animation:join .5s cubic-bezier(.21,.71,.24,1) both}
+  @keyframes join{from{transform:translateX(var(--offset)) rotate(var(--spin))}}
+  .button{min-height:45px;padding:8px 13px;border:1px solid var(--forest);border-radius:13px;background:var(--forest);color:white;font-weight:650}
+  .button:hover:not(:disabled){filter:brightness(.91)}.button.secondary{background:transparent;color:var(--forest);border-color:#9ca895}
+  .button.quiet{border-color:transparent;background:transparent;color:var(--forest);text-decoration:underline;text-underline-offset:3px;padding-inline:5px}
+  .actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.actions>*{max-width:100%}.actions .button{flex:0 1 auto}
+  label.field{display:grid;gap:4px;font-size:.88rem;font-weight:650}
+  .field input,.field textarea,.field select{width:100%;min-height:43px;border:1px solid #91a08d;border-radius:8px;background:white;padding:7px 9px;font-size:16px;font-weight:400}
+  .field textarea{min-height:82px;resize:vertical}.choice{display:flex;align-items:start;gap:7px}.choice input{margin-top:6px}
+  form{display:grid;gap:12px;max-width:68ch}
+  .steps{padding:0;list-style:none;display:grid;grid-template-columns:repeat(var(--count,3),minmax(0,1fr));gap:7px;max-width:65ch}
+  .steps li{border-top:4px solid var(--line);padding-top:5px;font-size:.75rem;color:var(--soft);line-height:1.28}.steps li[aria-current]{border-color:var(--forest);color:var(--ink);font-weight:650}
+  .chips{list-style:none;padding:0;display:flex;gap:6px;flex-wrap:wrap}.chips li{background:var(--sage);border-radius:20px;padding:3px 9px;font-size:.82rem}
+  .list{list-style:none;padding:0;border-top:1px solid var(--line);min-width:0}.list li{border-bottom:1px solid var(--line);padding:11px 0;display:flex;gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap}.list li>div{min-width:0;overflow-wrap:anywhere}
+  .gallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.slot{display:grid;gap:5px;align-content:center;min-height:92px;border:1px dashed #a4ae9b;background:#f3f1e6;border-radius:12px;padding:8px;font-size:.83rem;overflow-wrap:anywhere}
+  .slot.filled{background:var(--sage);border-style:solid}.slot .button{font-size:.8rem;min-height:37px;padding:4px 6px;width:100%}
+  .audio-line{display:flex;gap:5px;align-items:center;height:46px;margin:3px auto;justify-content:center}
+  .audio-line i{height:var(--bar);width:4px;border-radius:4px;background:#c9d9b6}.voice-art[data-active=true] i{animation:voice 1.2s ease-in-out alternate infinite;animation-delay:var(--delay)}
+  @keyframes voice{to{transform:scaleY(.45)}} .voice-art{text-align:center}
+  .thread{display:grid;gap:10px;list-style:none;background:#fbf7ee}.bubble{max-width:88%;padding:8px 11px;border-radius:12px 12px 12px 4px;background:#eeebdc;overflow-wrap:anywhere}.bubble.mine{justify-self:end;background:#e0ead6;border-radius:12px 12px 4px 12px}.bubble small{display:block;font-size:.74rem}.divider{text-align:center;font-size:.78rem;color:var(--soft)}
+  .topics{display:grid;gap:8px}.topics button{min-height:47px;padding:7px 11px;text-align:left;border:1px solid var(--rose-line);background:var(--rose);color:var(--rose-ink);border-radius:10px}.topics button[aria-pressed=true]{outline:2px solid #94687a;outline-offset:-2px;font-weight:650}
+  .quote{padding:10px 12px;background:#f1eddf;border-radius:9px;color:#363f34;overflow-wrap:anywhere}
+  details summary{cursor:pointer;min-height:36px;font-weight:650}details p{padding-top:6px}.demo{padding:9px 12px;border:1px dashed #a5ad9c;border-radius:10px;color:var(--soft);font-size:.84rem;background:#f0f2e8}
+  .error{color:#772a40}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  @container (min-width: 650px){.layout{flex-direction:row}.screen{order:0}.nav{display:flex;flex-direction:column;align-items:stretch;width:133px;flex-shrink:0;border:0;border-right:1px solid var(--line);padding:15px 10px}.nav button{flex:none;text-align:left;padding-inline:10px}.gallery{grid-template-columns:repeat(3,minmax(0,1fr))}.hero{grid-template-columns:1fr 1fr}.hero .fold{order:1;height:100%;min-height:153px}.screen{padding-bottom:35px}}
+  @container (min-width: 850px){.nav{width:177px;padding:18px 14px}.columns{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:22px}.screen{min-height:605px}.hero{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}.hero .fold{min-height:209px}.hero h2{font-size:clamp(2.6rem,4.5cqw,3.75rem);max-width:15ch}}
+  @media(max-width:520px){.studio{padding-inline:8px}.controls select{max-width:165px}.tools{align-items:start}.shell{border-radius:15px}}
+  @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important}}
+  html[data-motion=off] *,html[data-motion=off] *::before,html[data-motion=off] *::after{animation:none!important}
+</style>
+</head>
+<body>
+<main class="studio">
+  <header class="tools">
+    <div><h1>Vaeil interactive demo</h1><p>Demo mode · fictional data and simulated actions. Use sample details.</p><a href="/">Back to Vaeil</a></div>
+    <div class="controls">
+      <label>Screen <select id="screen-picker" aria-label="Screen"></select></label>
+      <label>Viewport <select id="device" aria-label="Viewport"><option value="auto">Fit window</option><option value="phone">Phone · 390 px</option><option value="tablet">Tablet · 820 px</option><option value="desktop">Desktop · 1330 px</option></select></label>
+      <button id="motion" aria-pressed="false">Reduce Motion</button><button id="reset">Reset demo</button>
+    </div>
+  </header>
+  <div class="stage" id="stage"><div class="shell">
+    <div class="apphead"><span class="wordmark">Vaeil</span><span class="context" id="context"></span></div>
+    <div class="layout"><nav class="nav" id="nav" aria-label="App navigation"></nav><section class="screen" id="screen" aria-labelledby="title"></section></div>
+  </div></div>
+  <p id="announce" class="sr" role="status"></p>
+</main>
+<script>
+const groups = {
+  Access: {welcome:'Welcome',signin:'Sign in',invite:'Redeem Invite',vetting:'Applicant note',admission:'Admission status'},
+  Onboarding: {profileSetup:'Values Profile setup',photos:'Six-photo upload',voiceConsent:'Voice consent',interview:'Voice interview',transcript:'Interview transcript',summary:'Generated profile',correction:'Correct a summary'},
+  Member: {home:'Member Home',matches:'Curated Match',history:'Past Matches',chat:'Conversation',call:'Voice call',reveal:'Reveal',block:'Block confirmation',closed:'Closed Conversation',report:'Report',profile:'My profile',preview:'Match-facing preview',coach:'Conversation coach',settings:'Settings',privacy:'Privacy & data',support:'Help and support'},
+  Admin: {admin:'Admin dashboard',adminInvites:'Issue Invites',adminAdmission:'Review Applicants',adminMatching:'Run Matching',adminWithheld:'Review Withheld Messages',adminEscalated:'Review Escalated Messages',adminReports:'Review Reports',audit:'Audit log'}
+};
+const routes = Object.assign({}, ...Object.values(groups));
+const picker = document.getElementById('screen-picker');
+const nav = document.getElementById('nav');
+const screen = document.getElementById('screen');
+const announce = document.getElementById('announce');
+const initial = () => ({
+  route:'home', photos:Array(6).fill(false), voiceMode:'voice', step:0, turns:[], draftSummary:'', published:'',
+  admission:'review', match:'offered', explanationRead:false, chat:[], reveal:'locked', reported:false, topic:'open', coachQuestion:'',
+  notices:false, paused:false, callMuted:false, audit:[], resolved:{}, inviteCode:'', matching:false, corrections:0, update:'', reportReturn:'chat'
+});
+let state = initial();
+const safe = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const button = (label,action,style='',disabled=false) => `<button type="button" class="button ${style}" data-action="${action}"${disabled?' disabled':''}>${label}</button>`;
+const go = (label,route,style='') => button(label,'go:'+route,style);
+const actions = (...items) => `<div class="actions">${items.join('')}</div>`;
+const heading = (title,copy='') => `<header class="intro"><h2 id="title" tabindex="-1">${title}</h2>${copy?`<p>${copy}</p>`:''}</header>`;
+const stack = (...items) => `<div class="stack">${items.join('')}</div>`;
+const columns = (main,side) => `<div class="columns">${main}${side}</div>`;
+const mark = '<span class="contour" aria-hidden="true"></span>';
+const note = (title,copy,accent=false) => `<div class="note${accent?' with-mark':''}"><div><strong>${title}</strong><p>${copy}</p></div>${accent?mark:''}</div>`;
+const card = (title,body) => `<div class="card stack"><h3>${title}</h3>${body}</div>`;
+const demo = (copy,control='') => `<div class="demo">${copy}${control?actions(control):''}</div>`;
+const field = (label,name,type='text',extra='') => `<label class="field">${label}<input type="${type}" name="${name}" ${extra}></label>`;
+const area = (label,name,extra='') => `<label class="field">${label}<textarea name="${name}" ${extra}></textarea></label>`;
+const form = (action,body,label) => `<form data-submit="${action}">${body}<div class="actions"><button class="button" type="submit">${label}</button></div></form>`;
+const steps = (label,names,current) => `<ol aria-label="${label}" class="steps" style="--count:${names.length}">${names.map((name,i)=>`<li${current===i?' aria-current="step"':''}>${name}</li>`).join('')}</ol>`;
+const rows = items => `<ul class="list">${items.map(([title,detail,control])=>`<li><div><strong>${title}</strong><p class="muted">${detail}</p></div>${control||''}</li>`).join('')}</ul>`;
+const chips = labels => `<ul class="chips">${labels.map(label=>`<li>${label}</li>`).join('')}</ul>`;
+const onboarding = current => steps('Onboarding progress',['Values','Photos','Interview','Summary'],current);
+const sampleSummary = 'I’m happiest in a second-hand bookshop or on a slow walk with a good coffee. I care about kindness and honest communication, and I like getting to know someone at a steady pace.';
+const photoCount = () => state.photos.filter(Boolean).length;
+const matchProgress = {offered:0,waiting:1,accepted:2,declined:-1,blocked:-1};
+const samples = [
+  'I love second-hand bookshops and slow walks with good coffee.',
+  'I like finding handwritten notes in old books. It makes the book feel lived in.',
+  'I value kindness, honest communication, and a steady pace.'
+];
+const prompts = [
+  'What do you look forward to doing in your free time, and why?',
+  'You mentioned “{topic}”. What’s a small story that captures why you enjoy it?',
+  'Thinking about that example, what values or pace would you want in a relationship?'
+];
+const coachTopics = {
+  open:['Start a meaningful conversation','Ask one specific, open question about an interest they chose to share.','What’s something you’ve read or watched lately that stayed with you?'],
+  follow:['Keep a conversation going','Respond to one detail they shared, add a little about yourself, and ask a follow-up.','I get that feeling on long walks. What do you enjoy most about them?'],
+  tease:['Playful teasing','Keep it gentle and aimed at a shared situation or harmless preference. If they seem uncomfortable, acknowledge it and change the tone.','So we’re officially a “take home the entire bookshop” kind of pair?'],
+  flirt:['Flirt with care','Offer a sincere, low-pressure compliment and leave space for their response.','I like how curious you are about the little things. It’s fun getting to know you.'],
+  awkward:['Recover from an awkward moment','Name the misunderstanding briefly and leave room for the other person to respond.','That came out differently than I meant. What I wanted to say was that I enjoyed hearing your take.'],
+  boundaries:['Talk about boundaries','Say what feels comfortable and give the other person an easy way to decline.','I’d like to keep chatting here for a while. How does that pace feel to you?']
+};
+
+const views = {
+  welcome:()=>stack(`<div class="dark hero"><div class="fold" aria-hidden="true"></div><div class="stack"><h2 id="title" tabindex="-1">Meet through what matters.</h2><p>A curated introduction, a private Conversation, and a Reveal you both choose.</p>${actions(go('Use an Invite','invite'),go('Sign in','signin','secondary'))}</div></div>`),
+  signin:()=>heading('Sign in','Use the email connected to your Vaeil membership.')+stack(form('signin',field('Email','email','email','required autocomplete="off"')+field('Password','password','password','required autocomplete="off"'),'Sign in'),demo('Use fictional details when exploring sign-in.',go('Enter as demo Member','home','secondary'))),
+  invite:()=>heading('Use your Invite','Vaeil is invite-only and open to adults aged 18 and older.')+stack(form('invite',field('Invite code','code','text','required')+field('Date of birth','birth','date','required'),'Check Invite'),state.update?note('Invite status',safe(state.update)):'',demo('Try the sample Invite.',button('Fill sample Invite','fill-invite','secondary'))),
+  vetting:()=>heading('Tell us a little about yourself','Share what you hope to find here.')+form('vetting',area('Applicant note','note','required maxlength="500"'),'Submit application'),
+  admission:()=>heading('Application status')+stack(
+    state.admission==='approved'?note('You’re admitted','Set up your Values Profile to get started.',true):state.admission==='rejected'?note('Application declined','An Admin reviewed your application.'):note('Waiting for Admin review','You can come back and check your status here.'),
+    state.admission==='approved'?actions(go('Start Onboarding','profileSetup')):actions(go('Return to welcome','welcome','secondary')),
+    demo('Preview the possible decisions.',actions(button('Approve demo application','admit','secondary'),button('Decline demo application','reject','secondary')))),
+  profileSetup:()=>heading('Build your Values Profile','Choose a Pseudonym and describe what matters to you.')+stack(onboarding(0),form('setup',
+    field('Pseudonym','pseudonym','text','required placeholder="e.g. North Moss" maxlength="32"')+
+    '<label class="field">Relationship intent<select name="intent"><option>Long-term relationship</option><option>Getting to know people</option></select></label>'+
+    '<label class="field">Life stage<select name="stage"><option>Student</option><option>Early career</option></select></label>'+
+    field('Interests','interests','text','required placeholder="e.g. Books, hiking"')+field('Values','values','text','required placeholder="e.g. Kindness, curiosity"')+
+    '<label class="field">Communication style<select name="style"><option>Direct and kind</option><option>Reflective</option></select></label><label class="field">Pace and lifestyle<select name="pace"><option>Steady</option><option>Spontaneous</option></select></label>','Continue to photos')),
+  photos:()=>heading('Add at least six photos of yourself','Choose clear photos that show you. This design keeps them private from Matches.')+stack(onboarding(1),
+    `<p><strong>${state.photos.filter(Boolean).length} of 6 required added</strong></p>
+    <div class="gallery" aria-label="Photo slots">${state.photos.map((filled,i)=>`<div class="slot${filled?' filled':''}"><strong>Photo ${i+1}</strong><span>${filled?'Sample photo added':'Empty slot'}</span>${filled?actions(button('Replace','photo-replace:'+i,'secondary'),button('Remove','photo-remove:'+i,'quiet')):button('Add sample photo','photo-add:'+i,'secondary')}</div>`).join('')}</div>`,
+    actions(button('Continue to interview','go:voiceConsent','',photoCount()<6),button('Add another slot','photo-slot','secondary')),
+    demo('Use sample photos to try the upload flow.',button('Fill six sample slots','photo-fill','quiet'))),
+  voiceConsent:()=>heading('Your profile interview','A voice agent asks about your interests, follows up on your answers, and uses the whole interview to draft your summary.')+stack(onboarding(2),
+    note('Private interview','Your raw audio and transcript are private. You review the generated summary before it appears to Matches.',true),
+    actions(button('Agree and start voice demo','voice'),button('Continue in text','text','secondary'),go('Back to photos','photos','quiet')),
+    demo('Voice and transcript behavior are simulated here. You can finish with sample answers.')),
+  interview:()=>{const prompt=prompts[state.step].replace('{topic}',safe((state.turns[0]?.answer||'your interests').split(/[,.!?]/)[0].slice(0,72)));const voice=state.voiceMode==='voice';
+    return heading(voice?'Voice interview':'Text interview','Question '+(state.step+1)+' of '+prompts.length)+columns(stack(onboarding(2),
+      voice?`<div class="voice-art" data-active="${state.update==='listening'}"><div class="audio-line" aria-hidden="true">${[8,16,31,23,40,28,16,25,12].map((h,i)=>`<i style="--bar:${h}px;--delay:${i*55}ms"></i>`).join('')}</div><p>${state.update==='listening'?'Listening · simulated':'Agent prompt'}</p></div>`:'',
+      card('The interviewer asks',`<p>${prompt}</p>`),
+      form('answer',area('Your answer','answer','required maxlength="300"'),'Continue'),
+      actions(button('Use sample answer','sample-answer','secondary'),voice?button(state.update==='listening'?'Stop mic simulation':'Simulate mic on','mic','quiet'):button('Switch to voice demo','switch-voice','quiet'))),
+      stack(card('Interview so far',state.turns.length?rows(state.turns.map((turn,i)=>['Answer '+(i+1),safe(turn.answer)])):'<p class="muted">Your answers will appear here.</p>'),go('Leave interview','voiceConsent','quiet')));},
+  transcript:()=>heading('Review your interview','See the conversation used to generate your summary.')+stack(
+    state.turns.length?rows(state.turns.map(turn=>[safe(turn.prompt),safe(turn.answer)])):note('No interview yet','Answer the interview questions or use sample responses.'),
+    actions(button('Generate profile summary','generate','',state.turns.length<3),go('Start interview','voiceConsent','secondary'),button('Delete demo transcript','delete-transcript','quiet',!state.turns.length))),
+  summary:()=>heading('Your generated summary','Review the summary before it is shared with a Match.')+columns(stack(onboarding(3),
+    card('Profile summary',`<blockquote class="quote">${safe(state.draftSummary||state.published||sampleSummary)}</blockquote>`),
+    actions(button('Approve summary','publish','',!state.draftSummary||photoCount()<6),go('Request a correction','correction','secondary')),
+    state.draftSummary&&photoCount()<6?note('Photos still needed','Add six photos before publishing your profile.')+go('Add photos','photos','quiet'):''),
+    stack(note('Generated from your interview','You can correct the interview or add context. Vaeil generates a new draft for your approval.',true),go('Review the private transcript','transcript','quiet'))),
+  correction:()=>heading('Request a profile correction','Tell the interviewer what was inaccurate or missing.')+stack(
+    note('Your approved summary stays visible','A replacement appears only after you approve a new draft.'),
+    state.turns.length>=3?form('correct',area('What should the interviewer understand?','correction','required maxlength="280"'),'Regenerate draft'):go('Start interview','voiceConsent'),go('Back to summary','summary','quiet')),
+  home:()=>{const accepted=state.match==='accepted';const waiting=state.match==='waiting';const past=['declined','blocked','expired'].includes(state.match);
+    return columns(stack(`<div class="dark hero"><div class="fold" aria-hidden="true"></div><div class="stack"><h2 id="title" tabindex="-1">${accepted?'Your Conversation is open':waiting?'Waiting for both':past?'Your next Match will appear here':'A Match to consider'}</h2><p>${accepted?'You and Paper Fern both accepted.':waiting?'Paper Fern still has a decision to make.':past?'You can review previous introductions in Past Matches.':'Get to know Paper Fern through their Values Profile.'}</p>${go(accepted?'Open Conversation':past?'View Past Matches':waiting?'View Match status':'Review Match',accepted?'chat':past?'history':'matches')}</div></div>`,
+    `<details class="note"><summary>What your Match can see</summary><p>Before Reveal, they see your Pseudonym and Values Profile.</p>${go('Preview my profile','preview','quiet')}</details>`),
+    stack(card('Find the right words','<p>Get an opener, a follow-up, or help navigating an awkward moment.</p>'+go('Open conversation coach','coach','secondary')),card('Your profile', '<p>Review your Values Profile and interview summary.</p>'+go('View profile','profile','secondary'))));},
+  matches:()=>heading('Curated Match')+(state.match==='blocked'?stack(note('Match closed','View the outcome in Past Matches.'),go('Past Matches','history')):columns(stack(
+    steps('Match progress',['Ready to review','Waiting for both','Conversation open'],matchProgress[state.match]),
+    card('Paper Fern','<p class="muted">Long-term relationship</p><p>I like slow mornings, used bookshops, and cooking for friends.</p>'+chips(['Kindness','Curiosity','Honesty'])),
+    state.explanationRead?note('Why you matched','You both value kindness and honest communication. You also prefer a steady pace and enjoy spending time in bookshops.',true):actions(button('Read Match explanation','read-explanation','secondary')),
+    state.match==='offered'?actions(button('Accept Match','accept','',!state.explanationRead),button('Decline Match','decline','secondary',!state.explanationRead)):state.match==='waiting'?stack(note('Waiting for mutual acceptance','You accepted. A Conversation opens if Paper Fern also accepts.',true),demo('Preview mutual acceptance.',button('Simulate their acceptance','mutual','secondary'))):state.match==='accepted'?actions(go('Open Conversation','chat')):note(state.match==='expired'?'Match expired':'Match declined','See the outcome in Past Matches.')),
+    stack(card('Your introductions', '<p>Review previous introductions and their outcomes.</p>'+go('Past Matches','history','secondary'))))),
+  history:()=>heading('Past Matches','Review the outcomes of earlier introductions.')+rows([
+    ['River Reed','3 Nov · Conversation closed',go('View closed state','closed','quiet')],
+    ['Evening Finch','28 Oct · Declined'],
+    ...(state.match==='declined'?[['Paper Fern','Today · Declined']]:state.match==='expired'?[['Paper Fern','Today · Expired']]:state.match==='blocked'?[['Paper Fern','Today · Closed',go('View closed state','closed','quiet')]]:[])]),
+  chat:()=>{if(state.match==='blocked')return views.closed();if(state.match!=='accepted')return heading('Conversation')+stack(note('Chat opens after mutual acceptance','Review your Curated Match to continue.'),go('Go to Match','matches'));
+    const receipt=state.chat.at(-1)?.status;
+    return heading('Paper Fern','Conversation')+columns(stack(
+      state.reveal==='complete'?note('Reveal complete','You both chose to share your identity.'):note('Privacy before Reveal','Keep your name and contact details private until Reveal.',true),
+      `<ul class="thread" aria-label="Messages"><li class="divider">Today</li><li class="bubble"><small>Paper Fern · 7:24 pm</small>What’s a small thing that made your week better?</li><li class="bubble mine"><small>You · 7:26 pm</small>A friend left a book on my doorstep with a note inside.</li>${state.chat.map(message=>`<li class="bubble mine"><small>You · ${message.status}</small>${safe(message.text)}</li>`).join('')}</ul>`,
+      state.paused?note('Messaging paused','Your Conversation history stays available while you take a break.'):form('message',field('Message','message','text','required maxlength="240" placeholder="Write a reply…"'),'Send Message'),
+      receipt==='Withheld · technical failure'?actions(button('Retry delivery','retry','secondary')):'',
+      receipt==='Withheld · under review'?demo('The recipient cannot see a Message under review.',button('Simulate Admin release','release','secondary')):'',
+      !receipt&&!state.paused?demo('Preview moderation feedback.',actions(button('Simulate technical failure','technical','quiet'),button('Simulate Message review','under-review','quiet'))):''),
+      stack(card('Conversation actions',actions(button('Start voice call','go:call','secondary',state.paused),go('View Reveal','reveal'),go('Get coaching','coach','secondary'),go('Block Member','block','quiet'),button('Report','report-chat','quiet')))));},
+  call:()=>state.match!=='accepted'||state.paused
+    ?heading('Voice call')+stack(note('Call unavailable','Voice calls are available in an active Conversation.'),go('Back to Chat','chat'))
+    :heading('Voice call with Paper Fern')+stack(
+      '<div class="voice-art" data-active="'+!state.callMuted+'"><div class="audio-line" aria-hidden="true"><i style="--bar:16px;--delay:0ms"></i><i style="--bar:32px;--delay:70ms"></i><i style="--bar:22px;--delay:140ms"></i></div><p>'+ (state.callMuted?'Muted':'Connected · simulated')+'</p></div>',
+      actions(button(state.callMuted?'Unmute':'Mute','toggle-mute','secondary'),go('End call','chat'))),
+  reveal:()=>{const stages=['Ready for consent','Waiting for both','Identities shared'];const titles={locked:'Reveal is not yet available',ready:'Reveal is available',waiting:'You’ve given consent',complete:'Reveal complete'};const texts={locked:'Both Members need at least five delivered Messages each, 20 in total, and 72 hours since the first delivered Message.',ready:'You and Paper Fern must both consent.',waiting:'Your identity stays private while you wait.',complete:'You both consented and shared your identities.'};
+    return heading('Reveal')+columns(stack(steps('Reveal progress',stages,{locked:-1,ready:0,waiting:1,complete:2}[state.reveal]),
+      `<div class="reveal note with-mark ${state.reveal==='complete'?'complete':''}"><div><h3>${titles[state.reveal]}</h3><p>${texts[state.reveal]}</p></div>${mark}</div>`,
+      state.reveal==='complete'?card('Mira Hayes','<p class="muted">Paper Fern</p><p>mira@example.invalid</p>'):card('Paper Fern','<strong>What you’ll share</strong><p>Legal name, email, and optional phone number. You can withdraw consent before Reveal completes.</p>'),
+      actions(state.reveal==='ready'?button('Consent to Reveal','consent'):state.reveal==='waiting'?button('Withdraw consent','withdraw','secondary'):'',go('Back to Chat','chat','secondary'))),
+      stack(state.reveal==='locked'?demo('Preview the eligible state.',button('Simulate threshold met','eligible','secondary')):state.reveal==='waiting'?demo('Preview the other Member consenting.',button('Simulate their consent','reveal-complete','secondary')):''));},
+  block:()=>heading('Block Paper Fern?','This closes the Conversation and prevents you from being matched again.')+actions(button('Confirm Block','block'),go('Return to Chat','chat','secondary')),
+  closed:()=>heading('Conversation closed','Message history and sending are unavailable in this closed view.')+actions(go('Back to Past Matches','history'),button('Report','report-closed','secondary')),
+  report:()=>heading('Report a concern','Share what happened so an Admin can review it.')+stack(state.reported?note('Report submitted','An Admin can review your report.'):form('report','<label class="field">Reason<select name="reason"><option>Harassment</option><option>Safety concern</option><option>Other</option></select></label>'+area('Details','details','required maxlength="400"'),'Submit Report'),go('Go back',state.reportReturn,'quiet')),
+  profile:()=>heading('My profile','Manage the details that shape your introductions.')+columns(stack(card('North Moss','<p class="muted">Pseudonym</p>'+chips(['Books','Walking','Kindness'])+'<p>'+safe(state.published||sampleSummary)+'</p>'),actions(go('Preview for a Match','preview'),go('Review generated summary','summary','secondary'))),stack(card('Private onboarding',rows([['Photos',state.photos.filter(Boolean).length+' demo slots filled',go('Manage photos','photos','quiet')],['Profile interview','Private transcript and corrections',go('Review interview','transcript','quiet')]])))),
+  preview:()=>heading('What your Match can see','This is the pre-Reveal view.')+stack(card('North Moss','<p class="muted">Long-term relationship</p>'+chips(['Books','Walking','Kindness'])+'<p>'+safe(state.published||sampleSummary)+'</p>'),note('Private by design','Photos, audio, transcript and contact details are outside this preview.',true),go('Back to my profile','profile','secondary')),
+  coach:()=>{const [topic,advice,example]=coachTopics[state.topic];
+    return heading('Conversation coach','Find a way to say it in your own voice.')+columns(stack(
+      `<div class="topics" aria-label="Coaching topics">${Object.entries(coachTopics).map(([id,[label]])=>`<button type="button" data-action="topic:${id}" aria-pressed="${state.topic===id}">${label}</button>`).join('')}</div>`),
+      stack(form('coach',area('Ask the coach','question','required maxlength="240" placeholder="How can I flirt without putting them on the spot?"'),'Get a suggestion'),
+        card(topic,`${state.coachQuestion?'<p class="muted">You asked: '+safe(state.coachQuestion)+'</p>':''}<p>${advice}</p><div class="quote">${example}</div>`),
+        note('Private coaching','Your coach stays outside the Conversation. You choose what to say.',true),go('Back to Chat','chat','quiet')));},
+  settings:()=>heading('Settings')+stack(rows([
+    ['Notifications',state.notices?'Opted in':'Off',button(state.notices?'Turn off notifications':'Opt in to notifications','notices','secondary')],
+    ['Dating availability',state.paused?'On a break':'Available',button(state.paused?'Resume dating':'Take a break','toggle-break','secondary')],
+    ['Privacy and data','Photos, interviews and profile summary',go('Open privacy settings','privacy','quiet')],
+    ['Help','Support and safety information',go('Get help','support','quiet')]]),actions(go('Sign out','welcome','secondary'))),
+  privacy:()=>heading('Privacy and data')+stack(rows([
+    ['Photos','Stored privately in the proposed design.',go('Manage photo slots','photos','quiet')],
+    ['Interview','Private audio and transcript.',go('Review transcript','transcript','quiet')],
+    ['Generated profile','Approve a draft or request a correction.',go('Review summary','summary','quiet')],
+    ['Data requests','Contact support about access or deletion.',go('Contact support','support','quiet')]])),
+  support:()=>heading('Help and support')+stack(note('If something feels wrong','You can use Block or Report from a Conversation.'),rows([['Reveal','Both Members decide whether to share their identity.',go('View Reveal','reveal','quiet')],['Profile corrections','Add context in a follow-up interview.',go('Request a correction','correction','quiet')]])),
+  admin:()=>heading('Admin dashboard','Manage invitations, matching, and safety review.')+rows([
+    ['Invites','Issue a single-use Invite.',go('Manage Invites','adminInvites','secondary')],['Applicants','Review pending applications.',go('Review Applicants','adminAdmission','secondary')],['Matching','Run a curated batch.',go('Run Matching','adminMatching','secondary')],['Message queues','Review Withheld and Escalated Messages.',actions(go('Withheld','adminWithheld','quiet'),go('Escalated','adminEscalated','quiet'))],['Reports','Review Member concerns.',go('Review Reports','adminReports','quiet')],['Audit log','View recorded demo decisions.',go('Open audit log','audit','quiet')]]),
+  adminInvites:()=>heading('Issue Invites','Create a single-use Invite for an Applicant.')+stack(actions(button('Issue demo Invite','issue')),state.inviteCode?card('New Invite','<p>'+safe(state.inviteCode)+'</p>'):''),
+  adminAdmission:()=>heading('Review Applicants','An Admin can approve or decline an application.')+queue('applicant','Applicant #104','I’m looking for intentional conversations and a pace that feels natural.',[['Approve Applicant','Approved'],['Decline Applicant','Declined']]),
+  adminMatching:()=>heading('Run Matching','Review a deterministic batch based on the eligible Members’ Values Profiles.')+stack(actions(button('Run demo batch','run-matching')),state.matching?note('Batch complete','One demo Match created. Both Members can now decide.'):card('Current batch','<p>2 eligible Members · 1 possible pair</p>')),
+  adminWithheld:()=>heading('Review Withheld Messages','Messages flagged for review remain unavailable to the recipient until release.')+queue('withheld','Message #018','A demo Message is waiting for review.',[['Release Message','Released'],['Discard Message','Discarded']]),
+  adminEscalated:()=>heading('Review Escalated Messages','Review delivered Messages flagged for potentially identifying details.')+queue('escalated','Message #022','Potential identifier flag · delivered', [['Mark reviewed','Reviewed']]),
+  adminReports:()=>heading('Review Reports','Review the Report and record the outcome.')+queue('report','Report #008',state.reported?'A Member submitted a demo Report.':'A Member reported a safety concern.',[['Resolve Report','Resolved']]),
+  audit:()=>heading('Audit log','Decisions recorded during this demo session.')+(state.audit.length?rows(state.audit.map(entry=>[safe(entry),'Demo session'])):note('No actions recorded','Complete a demo Admin review or run a batch to add an entry.'))
+};
+
+function queue(id,title,copy,options) {
+  return stack(card(title,'<p>'+copy+'</p>'),
+    state.resolved[id]?note('Decision recorded',safe(state.resolved[id])):
+    actions(...options.map(([label,outcome],i)=>button(label,'resolve:'+id+':'+outcome,i?'secondary':''))));
+}
+function render(focus=true) {
+  const currentGroup = Object.entries(groups).find(([,items])=>state.route in items)[0];
+  document.getElementById('context').textContent=currentGroup;
+  picker.value=state.route;
+  const entries = currentGroup==='Member' ? [['home','Home'],['matches','Matches'],['chat','Chat'],['coach','Coach'],['profile','Profile'],['settings','Settings']]
+    : currentGroup==='Admin' ? [['admin','Overview'],['adminInvites','Invites'],['adminAdmission','Applicants'],['adminMatching','Matching'],['adminWithheld','Messages'],['adminReports','Reports'],['audit','Audit']]
+    : currentGroup==='Access' ? [['welcome','Welcome'],['signin','Sign in'],['invite','Use Invite']]
+    : [['profileSetup','Values'],['photos','Photos'],['voiceConsent','Interview'],['summary','Summary']];
+  const parentRoute = {history:'matches',call:'chat',reveal:'chat',block:'chat',closed:'chat',report:'chat',preview:'profile',privacy:'settings',support:'settings',adminEscalated:'adminWithheld',interview:'voiceConsent',transcript:'voiceConsent',correction:'summary'};
+  nav.innerHTML=entries.map(([id,label])=>`<button type="button" data-action="go:${id}"${(parentRoute[state.route]||state.route)===id?' aria-current="page"':''}>${label}</button>`).join('');
+  screen.innerHTML=views[state.route]();
+  if(focus)document.getElementById('title').focus({preventScroll:true});
+}
+function move(route) {
+  if(route==='call')state.callMuted=false;
+  state.route=route;
+  state.update='';
+  render();
+  window.scrollTo(0,0);
+}
+function stay(message='') {
+  render();
+  announce.textContent=message;
+}
+function answer(value) {
+  const prompt=prompts[state.step].replace('{topic}',(state.turns[0]?.answer||'your interests').split(/[,.!?]/)[0].slice(0,72));
+  state.turns.push({prompt,answer:value});
+  if(state.step===prompts.length-1)move('transcript');
+  else{state.step+=1;state.update='';stay('Next interview question');}
+}
+function generate() {
+  const allSamples=state.turns.slice(0,3).every((turn,i)=>turn.answer===samples[i]);
+  if(allSamples && !state.corrections)state.draftSummary=sampleSummary;
+  else{
+    const entries=state.turns.map(turn=>turn.answer.trim().replace(/[.!?]+$/,'')).filter(Boolean);
+    const latest=entries.pop();
+    const base=entries.join('; ');
+    const prefix=base.slice(0,Math.max(0,277-latest.length)).trim().replace(/[;,.:]+$/,'');
+    state.draftSummary=[prefix,latest].filter(Boolean).join('. ').slice(0,279).trim().replace(/[;,.:]+$/,'')+'.';
+  }
+  move('summary');
+}
+const handlers = {
+  'go':move,
+  'fill-invite':()=>{screen.querySelector('[name=code]').value='DEMO-VA22';screen.querySelector('[name=birth]').value='2001-06-18';},
+  admit:()=>{state.admission='approved';stay('Application approved.');}, reject:()=>{state.admission='rejected';stay('Application declined.');},
+  'photo-add':i=>{state.photos[i]=true;stay('Sample photo added.');},
+  'photo-remove':i=>{state.photos[i]=false;stay('Sample photo removed.');},
+  'photo-replace':()=>{announce.textContent='Sample photo replaced.';},
+  'photo-slot':()=>{state.photos.push(false);stay('Photo slot added.');},
+  'photo-fill':()=>{state.photos.fill(true,0,6);stay('Six sample photos added.');},
+  voice:()=>{state.voiceMode='voice';state.turns=[];state.step=0;state.corrections=0;move('interview');},
+  text:()=>{state.voiceMode='text';state.turns=[];state.step=0;state.corrections=0;move('interview');},
+  'switch-voice':()=>{state.voiceMode='voice';stay('Voice demo enabled.');},
+  mic:()=>{state.update=state.update==='listening'?'':'listening';stay(state.update?'Simulated microphone on.':'Simulated microphone off.');},
+  'sample-answer':()=>answer(samples[state.step]),
+  'delete-transcript':()=>{state.turns=[];state.step=0;state.draftSummary='';state.corrections=0;stay('Demo transcript deleted.');},
+  generate,
+  publish:()=>{if(state.draftSummary&&photoCount()>=6){state.published=state.draftSummary;move('preview');}},
+  'read-explanation':()=>{state.explanationRead=true;stay('Match explanation ready to read.');},
+  accept:()=>{state.match='waiting';stay('Waiting for mutual acceptance.');},
+  decline:()=>{state.match='declined';stay('Match declined.');},
+  mutual:()=>{state.match='accepted';stay('Your Conversation is open.');},
+  retry:()=>{state.chat.at(-1).status='Delivered';stay('Message delivered.');},
+  release:()=>{state.chat.at(-1).status='Delivered';stay('Message released.');},
+  technical:()=>{state.chat.push({text:'I’d love to hear more about that.',status:'Withheld · technical failure'});stay('Delivery needs retry.');},
+  'under-review':()=>{state.chat.push({text:'I’d love to hear more about that.',status:'Withheld · under review'});stay('Message under review.');},
+  eligible:()=>{state.reveal='ready';stay('Reveal is available.');},
+  consent:()=>{state.reveal='waiting';stay('Consent recorded.');},
+  withdraw:()=>{state.reveal='ready';stay('Consent withdrawn.');},
+  'reveal-complete':()=>{state.reveal='complete';stay('Reveal complete.');},
+  block:()=>{state.match='blocked';move('closed');},
+  'report-chat':()=>{state.reportReturn='chat';move('report');},
+  'report-closed':()=>{state.reportReturn='closed';move('report');},
+  topic:id=>{state.topic=id;state.coachQuestion='';stay();screen.querySelector('[aria-pressed=true]').focus();},
+  notices:()=>{state.notices=!state.notices;stay(state.notices?'Notifications enabled.':'Notifications disabled.');},
+  'toggle-break':()=>{state.paused=!state.paused;if(state.paused&&['offered','waiting'].includes(state.match))state.match='expired';stay(state.paused?'Dating paused.':'Dating resumed.');},
+  'toggle-mute':()=>{state.callMuted=!state.callMuted;stay(state.callMuted?'Muted.':'Unmuted.');},
+  issue:()=>{state.inviteCode='DEMO-VA22';state.audit.unshift('Single-use Invite issued');stay();},
+  'run-matching':()=>{state.matching=true;state.audit.unshift('Matching batch completed');stay();},
+  resolve:(id,outcome)=>{state.resolved[id]=outcome;state.audit.unshift(id+' · '+outcome);stay('Decision recorded.');}
+};
+const forms = {
+  signin:()=>move('home'),
+  invite:data=>{const birth=new Date(data.get('birth')+'T00:00:00');const cutoff=new Date();cutoff.setFullYear(cutoff.getFullYear()-18);
+    if(data.get('code').trim().toUpperCase()!=='DEMO-VA22')state.update='Use a valid, unused Invite. The demo code is DEMO-VA22.';
+    else if(!Number.isFinite(birth.getTime())||birth>cutoff)state.update='You must be at least 18. The Invite stays unused.';
+    else{move('vetting');return;}stay(state.update);},
+  vetting:()=>{state.admission='review';move('admission');},
+  setup:()=>move('photos'),
+  answer:data=>{const value=data.get('answer').trim();if(value)answer(value);},
+  correct:data=>{const value=data.get('correction').trim();if(value){state.corrections+=1;state.turns.push({prompt:'What should the interviewer understand?',answer:value});generate();}},
+  message:data=>{const value=data.get('message').trim();if(value){state.chat.push({text:value,status:'Delivered'});stay('Message delivered.');}},
+  coach:data=>{const value=data.get('question').trim();if(!value)return;
+    state.coachQuestion=value;
+    const intents=[['tease',/teas|banter|jok/],['flirt',/flirt|compliment/],['boundaries',/boundar|comfort|pressure/],['awkward',/awkward|apolog|misunderstand/],['follow',/follow|keep|continu/]];
+    state.topic=intents.find(([,pattern])=>pattern.test(value.toLowerCase()))?.[0]||'open';
+    stay('Coaching suggestion ready.');},
+  report:()=>{state.reported=true;stay('Report submitted.');}
+};
+picker.innerHTML=Object.entries(groups).map(([group,items])=>`<optgroup label="${group}">${Object.entries(items).map(([id,label])=>`<option value="${id}">${label}</option>`).join('')}</optgroup>`).join('');
+picker.addEventListener('change',()=>move(picker.value));
+document.getElementById('device').addEventListener('change',event=>{document.getElementById('stage').dataset.device=event.target.value;});
+document.getElementById('motion').addEventListener('click',event=>{const next=event.currentTarget.getAttribute('aria-pressed')!=='true';event.currentTarget.setAttribute('aria-pressed',String(next));document.documentElement.dataset.motion=next?'off':'auto';});
+document.getElementById('reset').addEventListener('click',()=>{state=initial();render();announce.textContent='Demo reset.';});
+document.addEventListener('click',event=>{const value=event.target.closest('button')?.dataset.action;if(value){const [action,...args]=value.split(':');handlers[action](...args);}});
+screen.addEventListener('submit',event=>{event.preventDefault();forms[event.target.dataset.submit](new FormData(event.target));});
+render(false);
+</script>
+</body>
+</html>

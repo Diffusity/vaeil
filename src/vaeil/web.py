@@ -94,6 +94,19 @@ def create_app(*, admission_application=None, message_application=None, reveal_a
             return PlainTextResponse("Build the demo first: npm.cmd run build --prefix frontend", status_code=503)
         return FileResponse(index_file, headers={"Cache-Control": "no-store"})
 
+    @app.get("/demo")
+    def interactive_demo():
+        walkthrough = FRONTEND_DIST / "demo.html"
+        if not walkthrough.is_file():
+            return PlainTextResponse("The interactive demo is unavailable.", status_code=503)
+        return FileResponse(walkthrough, headers={
+            "Cache-Control": "no-store",
+            "Content-Security-Policy": (
+                "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
+                "form-action 'none'; base-uri 'none'; frame-ancestors 'none'"
+            ),
+        })
+
     assets = FRONTEND_DIST / "assets"
     if assets.is_dir():
         app.mount("/assets", StaticFiles(directory=assets), name="assets")
