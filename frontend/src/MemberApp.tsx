@@ -4,14 +4,6 @@ import { MatchPanel } from './MatchPanel';
 import { InterviewPanel } from './InterviewPanel';
 import { ProfileForm } from './ProfileForm';
 import { PhotoCollection } from './PhotoCollection';
-import avatar from './assets/member/avatar.png';
-import banner from './assets/member/banner.gif';
-import stillBanner from './assets/member/banner.png';
-import cocktail from './assets/member/cocktail.png';
-import homeOrb from './assets/member/home-orb.gif';
-import stillOrb from './assets/member/home-orb.png';
-import homeIcon from './assets/member/wave-dot.png';
-import matchesIcon from './assets/member/intro-icon.png';
 import './member.css';
 
 const prompts = [
@@ -53,14 +45,14 @@ export function MemberApp({ principalId, onSessionExpired, onSignOut, busy, erro
   return <main className="member-app" aria-label="Vaeil">
     <header className="member-bar">
       <button className="member-avatar" aria-label="Your profile" onClick={() => open('profile')}>
-        <img src={avatar} alt="" />
+        Profile
       </button>
       <nav aria-label="Member navigation">
         <button aria-pressed={!conversationId && view === 'home'} onClick={() => open('home')}>
-          <img src={homeIcon} alt="" />Home
+          Home
         </button>
         <button aria-pressed={!conversationId && view === 'matches'} onClick={() => open('matches')}>
-          <img src={matchesIcon} alt="" />Matches
+          Matches
         </button>
       </nav>
       <button className="member-signout" aria-label="Sign out" title="Sign out" onClick={onSignOut} disabled={busy}>
@@ -78,18 +70,23 @@ export function MemberApp({ principalId, onSessionExpired, onSignOut, busy, erro
       : <div className="member-viewport" hidden={view === 'profile'}>
         <div className={'member-track ' + (view === 'matches' ? 'show-matches' : '')}>
           <div className="member-home" inert={view !== 'home'}>
-            <button className="member-banner" onClick={() => open('matches')}>
-              <picture><source media="(prefers-reduced-motion: reduce)" srcSet={stillBanner} /><img src={banner} alt="" /></picture>
-              <span>See your Matches</span><span aria-hidden="true">→</span>
-            </button>
-            <div className="member-prompt">
-              <img src={cocktail} alt="" />
-              <div aria-live="polite"><h1>{title}</h1><p>{description}</p></div>
-              <button onClick={() => open('profile')}>Explore my values <span aria-hidden="true">→</span></button>
+            <div className="member-hero">
+              <div className="member-hero-copy">
+                <h1>Member Home</h1>
+                <p className="member-headline">Make room for a good conversation.</p>
+                <p>Meet through shared values, at a pace that feels right for both of you.</p>
+                <button className="member-action" onClick={() => open('matches')}>See your Matches <span aria-hidden="true">↗</span></button>
+              </div>
+              <div className="member-art" aria-hidden="true">
+                <span className="member-art-ring" />
+                <span className="member-art-ring member-art-ring-cross" />
+                <span className="member-art-core" />
+              </div>
             </div>
-            <div className="member-orb">
-              <picture><source media="(prefers-reduced-motion: reduce)" srcSet={stillOrb} /><img src={homeOrb} alt="" /></picture>
+            <div className="member-prompt">
+              <div aria-live="polite"><h2>{title}</h2><p>{description}</p></div>
               <button onClick={() => setPromptIndex(current => (current + 1) % prompts.length)}>Another prompt</button>
+              <button onClick={() => open('profile')}>Explore my values <span aria-hidden="true">↗</span></button>
             </div>
           </div>
           <div className="member-matches" inert={view !== 'matches'}>
@@ -97,5 +94,6 @@ export function MemberApp({ principalId, onSessionExpired, onSignOut, busy, erro
           </div>
         </div>
       </div>}
+    <footer className="member-footer"><a href="/demo">Explore the fictional walkthrough</a></footer>
   </main>;
 }
