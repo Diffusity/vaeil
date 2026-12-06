@@ -10,6 +10,8 @@ Vaeil — values-based matching with AI-assisted safety for 18–28 students and
 
 **Status: working draft.** Citations are added as each slice lands; the file is complete before the pushed `project-final` tag.
 
+New proposals require an approved Member with a complete Values Profile, at least six stored private photos, and an approved Profile Summary. Candidate selection applies all three requirements in `src/vaeil/adapters/persistence.py:316`. A draft correction leaves the approved version eligible. Existing Matches and Conversations use their own access rules.
+
 ## The six rules
 
 The course asks for five rules; the product has six — the five plus a team-added age gate. All six are presented here; `TESTING.md` tracks which ones have tests today.

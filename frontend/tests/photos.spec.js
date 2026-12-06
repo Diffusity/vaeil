@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC', 'base64');
 
-async function openPhotos(page, baseURL, member = 'matching-a') {
+async function openPhotos(page, baseURL, member = 'browser-a') {
   const session = await page.request.post('/api/sessions', { headers: { Origin: baseURL },
     data: { email: member + '@example.invalid', password: 'Fictional chat password' } });
   expect(session.ok()).toBeTruthy();
@@ -37,7 +37,7 @@ test('owner retries a single photo after a lost upload response and keeps the ot
 });
 
 test('owner inspects, designates, replaces and removes a private photo', async ({ page, request, baseURL }) => {
-  const collection = await openPhotos(page, baseURL, 'matching-b');
+  const collection = await openPhotos(page, baseURL, 'browser-b');
   const file = { name: 'landscape.png', mimeType: 'image/png', buffer: pixel };
   await collection.getByLabel('Add photos').setInputFiles(file);
   const preview = collection.getByRole('button', { name: 'View private photo 1' });
@@ -54,7 +54,7 @@ test('owner inspects, designates, replaces and removes a private photo', async (
   await preview.click();
   const headers = { Origin: baseURL };
   expect((await request.post('/api/sessions', { headers, data: {
-    email: 'matching-a@example.invalid', password: 'Fictional chat password'
+    email: 'browser-a@example.invalid', password: 'Fictional chat password'
   } })).ok()).toBeTruthy();
   expect((await request.get(url)).status()).toBe(404);
   expect((await request.put(url + '/primary', { headers })).status()).toBe(404);

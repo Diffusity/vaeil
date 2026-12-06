@@ -10,6 +10,8 @@
 
 **Current evidence:** 742 Python tests pass locally: 720 product/domain/application/transport/storage/boundary cases and 22 tooling cases; 152 PostgreSQL variants were skipped locally and are collected for disposable-database CI. T9 browser evidence is below. The22 Python tooling cases include five benchmark-client guard regressions. T1 merged with401 after Windows CI passed on final head `6066868`, preserved by merge commit `4f9ca80`. Windows checks run Ruff, assumption validation and pytest. T1 adds identity/profile/projection, opaque private values and the exact unwrap boundary; T3 supplies only a fictional same-origin HTTP/React demo; T6 admission/session/own-profile APIs and minimal registration/session UI are tested; T7 provides a minimal Conversation reader/composer; T10 adds local anonymous Match display and bilateral Conversation opening; deployed Conversation checks and remaining product flows are pending. **Coverage stays 3 of 6 rules domain-level, 0 of 6 end-to-end. Rule 5 is partial.**
 
+`tests/test_fp08_publication.py:11` covers the new-proposal gate for draft-only summaries and five-photo collections. The same test verifies an existing Match and Conversation remain accessible, and that the sixth stored photo restores eligibility when an approved summary exists.
+
 ## How to run
 
 ```powershell

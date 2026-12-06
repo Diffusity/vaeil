@@ -8,7 +8,7 @@ from sqlalchemy import LargeBinary
 from vaeil.domain.authentication import (PrincipalRecord, ApplicationRecord, Role, AdmissionStatus, AdmissionDecision, AdmissionConflictError, normalize_login_email)
 
 from sqlalchemy import UniqueConstraint, Boolean, Column, DDL, Date, ForeignKey, JSON, MetaData, String, Table, create_engine, event, delete, insert, select, update
-from sqlalchemy import ForeignKeyConstraint, Integer
+from sqlalchemy import ForeignKeyConstraint, Integer, func
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from vaeil import domain as d
@@ -314,10 +314,18 @@ class SqlUnitOfWork:
         return row_to_member(row)
 
     def list_matching_members(self) -> tuple[d.Member, ...]:
+        photo_count = select(func.count(private_photos.c.photo_id)).where(
+            private_photos.c.owner_id == members.c.member_id,
+        ).scalar_subquery()
+        approved_summary = select(profile_summaries.c.owner_id).where(
+            profile_summaries.c.owner_id == members.c.member_id,
+            profile_summaries.c.status == "approved",
+        ).exists()
         rows = self._execute(select(members).join(
             principals, principals.c.principal_id == members.c.member_id
         ).where(principals.c.role == Role.MEMBER.value,
-                principals.c.admission == AdmissionStatus.APPROVED.value)).mappings()
+                principals.c.admission == AdmissionStatus.APPROVED.value,
+                photo_count >= 6, approved_summary)).mappings()
         return tuple(row_to_member(row) for row in rows)
 
     def get_dating_cities(self, principal_id: str) -> tuple[str, ...]:

@@ -9,10 +9,10 @@ async function login(page, name, password) {
   await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible();
 }
 
-test('Admin proposes one Match, and only mutual acceptance opens a Conversation', async ({ page, browser }) => {
-  const leftContext = await browser.newContext({ baseURL: 'http://127.0.0.1:8765' });
+test('Admin proposes one Match, and only mutual acceptance opens a Conversation', async ({ page, browser, baseURL }) => {
+  const leftContext = await browser.newContext({ baseURL });
   const left = await leftContext.newPage();
-  const right = await browser.newPage({ baseURL: 'http://127.0.0.1:8765' });
+  const right = await browser.newPage({ baseURL });
   try {
     await login(page, 'browser.admin', 'Fictional admin password');
     await page.getByRole('button', { name: 'Propose Matches', exact: true }).click({ timeout: 3500 });

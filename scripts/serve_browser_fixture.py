@@ -1,4 +1,5 @@
 """Owned, disposable browser-test fixture; never connects to deployment storage."""
+from base64 import b64decode
 from pathlib import Path
 import os
 import tempfile
@@ -51,6 +52,16 @@ def main():
                     communication_style='direct', pace_and_lifestyle='quiet_and_routine',
                     about='<b>Quiet afternoons.</b>' if identifier == 'matching-b' else ''))
             with repository.transaction() as unit:
+                pixel = b64decode(
+                    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4'
+                    'z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC'
+                )
+                for owner in ('matching-a', 'matching-b'):
+                    for index in range(6):
+                        unit.add_private_photo(owner, f'{owner}-photo-{index}', 'image/png', pixel)
+                    unit.replace_summary(owner, 'approved', {
+                        'version': f'fixture-{owner}', 'text': 'Enjoys quiet afternoons.',
+                    })
                 unit.store_conversation(Conversation('browser-conversation', ('browser-a', 'browser-b')))
                 unit.store_conversation(Conversation('safety-conversation', ('safety-a', 'safety-b')))
                 unit.commit()
