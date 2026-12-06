@@ -115,7 +115,7 @@ def test_correcting_one_answer_keeps_other_interview_topics_in_the_draft(reposit
 def test_member_can_repair_two_unsafe_answers_without_deleting_the_interview(repository_url):
     path = "/api/me/profile-summary/draft"
     initial = {"generation": 0, "base_version": None}
-    with open_repository(repository_url) as repo, client_for(repo) as client:
+    with open_repository(repository_url) as repo, client_for(repo, published=False) as client:
         login(client, "a")
         for answer in ("Email me at first@example.invalid", "Email me at second@example.invalid"):
             assert client.post("/api/me/interview/answers", json={"answer": answer}).status_code == 200
