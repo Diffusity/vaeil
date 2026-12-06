@@ -1,0 +1,38 @@
+name: Verify Vaeil live schema upgrade
+
+on:
+  push:
+    branches: [codex/check-live-schema-upgrade]
+
+permissions:
+  contents: read
+
+jobs:
+  previous-to-verified:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: contract-test-only
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
+    env:
+      DATABASE_URL: postgresql://postgres:contract-test-only@127.0.0.1:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install '.[dev]'
+      - name: Create the legacy schema and fictional records with the running release
+        run: |
+          git worktree add --detach /tmp/vaeil-previous d2fe86ea90a913c24e7146b073171147f01a423b
+          PYTHONPATH=/tmp/vaeil-previous/src:/tmp/vaeil-previous/tests python scripts/verify_live_upgrade.py legacy
+      - name: Upgrade once and verify legacy records and authenticated requests
+        run: PYTHONPATH=src:tests python scripts/verify_live_upgrade.py upgraded
+      - name: Verify new publication and privacy contracts on PostgreSQL
+        run: VAEIL_TEST_POSTGRES_URL="$DATABASE_URL" python -m pytest -q tests/test_fp08_publication.py tests/test_fp07_summary.py tests/test_private_photos_http.py
