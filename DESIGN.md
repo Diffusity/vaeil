@@ -4,6 +4,10 @@ Vaeil — values-based matching with AI-assisted safety for 18–28 students and
 
 **Status: working draft.** Citations are added as each slice lands; the file is complete before the pushed `project-final` tag.
 
+## Signed-in Member interface
+
+Approved Members land in the responsive shell in `frontend/src/MemberApp.tsx:14`. An anonymous Match profile opens in a native modal sheet in `frontend/src/MatchPanel.tsx:134`. The modal uses the existing Match decision requests and restores focus on close. Conversation retains the server-authorized Message history and links to its existing Reveal region in `frontend/src/ConversationPanel.tsx:183`. The motion preference disables decorative orbit and sheet animations in `frontend/src/member.css:208`.
+
 ## The six rules
 
 The course asks for five rules; the product has six — the five plus a team-added age gate. All six are presented here; `TESTING.md` tracks which ones have tests today.

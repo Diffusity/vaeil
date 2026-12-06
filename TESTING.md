@@ -210,3 +210,7 @@ Run `python scripts/mutate_matching.py` in an isolated worktree. Eight mutations
 `frontend/tests/safety.spec.js:15` holds a send while an actual Block is confirmed, checks that a peer refresh clears obsolete Reveal/chat content, then files an API Report and resolves it using the real Admin console. `:62` checks that a stale Block response cannot sign out a newer Member. Plan B keeps Member Report submission API-only. The updated T9 browser expectation now checks the real empty Report queue rather than the retired unavailable placeholder.
 
 Local Python: 742 passed, 152 PostgreSQL variants skipped. All 38 browser tests, TypeScript/build, Ruff, assumptions, purity and the unwrap guard passed. `python scripts/mutate_safety.py` caught six mutations: no Block audit, stale closed history, no Report audit, mutable terminal decision, resolved Reports still visible, and loss of both Block checks at Message finalization. The single-guard mutation was redundant because domain assessment also refuses a Blocked pair. CI selects T11 on both databases before and after the mutation runs. No deployed T11 verification; Rule 5 stays partial.
+
+## Member interface check
+
+`frontend/tests/matching.spec.js:12` runs the approved Member flow at a 390-pixel viewport with reduced motion. It covers Home navigation, the Match sheet and focus return, the private Match view, both decisions, access to the resulting Conversation, and presence of the Reveal controls.

@@ -34,7 +34,7 @@ function parseView(data: unknown): DemoView {
   return data as DemoView;
 }
 
-function App() {
+function PublicLanding() {
   const [view, setView] = useState<DemoView | null>(null);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -52,7 +52,7 @@ function App() {
     return () => controller.abort();
   }, [attempt]);
   const profile = view?.values_profile;
-  return <main>
+  return <>
     <header><h1>Vaeil</h1><p>Meet through what matters.</p></header>
     <section className="walkthrough" aria-labelledby="walkthrough-heading">
       <h2 id="walkthrough-heading">Experience Vaeil</h2>
@@ -79,9 +79,7 @@ function App() {
         {profile.about && <p>{profile.about}</p>}
       </>}
     </section>
-    <AdmissionPanel />
-    <footer>Values-based matching · human admission review</footer>
-  </main>;
+  </>;
 }
 
-createRoot(document.getElementById('root')!).render(<App />);
+createRoot(document.getElementById('root')!).render(<AdmissionPanel publicContent={<PublicLanding />} />);

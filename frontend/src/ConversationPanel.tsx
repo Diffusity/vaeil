@@ -177,9 +177,11 @@ export function ConversationPanel({ conversationId, onUnauthorized }: { conversa
     event.preventDefault(); void send(text);
   }
 
-  return <section aria-labelledby="conversation-heading">
-    <h2 id="conversation-heading">Conversation</h2>
-    {view && !view.blocked && <RevealPanel conversationId={conversationId} onUnauthorized={onUnauthorized} onClosed={closeView} />}
+  return <section className="member-panel member-conversation" aria-labelledby="conversation-heading">
+    <header className="member-panel-heading">
+      <h1 id="conversation-heading">Conversation</h1>
+      {view && !view.blocked && <a className="member-quiet" href="#member-reveal">View Reveal</a>}
+    </header>
     <p>Messages are checked before delivery. Demo only — use fictional details.</p>
     <button disabled={busy} onClick={() => void load()}>Refresh Conversation</button>
     {busy && <p role="status">Checking…</p>}
@@ -191,11 +193,11 @@ export function ConversationPanel({ conversationId, onUnauthorized }: { conversa
         <button disabled={blocking} onClick={() => void block()}>Confirm Block</button>
         <button disabled={blocking} onClick={() => setConfirmingBlock(false)}>Cancel Block</button>
       </div> : <button disabled={blocking} onClick={() => setConfirmingBlock(true)}>Block Conversation</button>}
-      <div role="log" aria-label="Delivered Messages">
+      <div className="member-thread" role="log" aria-label="Delivered Messages">
         {view.delivered.length === 0 && <p>No delivered Messages yet.</p>}
         {view.delivered.map(item => <p className="message-body" key={item.message_id}>{item.text}</p>)}
       </div>
-      <form onSubmit={compose}>
+      <form className="member-compose" onSubmit={compose}>
         <label htmlFor="message-text">Message</label>
         <textarea id="message-text" value={text} disabled={busy} onChange={event => setText(event.target.value)} />
         <p>Up to 2,000 characters after normalization. No silent truncation.</p>
@@ -214,6 +216,7 @@ export function ConversationPanel({ conversationId, onUnauthorized }: { conversa
           {item.retry_allowed && retry?.message_id === item.message_id && <button disabled={busy} onClick={() => void send(retry.text)}>Retry Message</button>}
         </li>)}
       </ul>
+      <RevealPanel conversationId={conversationId} onUnauthorized={onUnauthorized} onClosed={closeView} />
     </>}
   </section>;
 }

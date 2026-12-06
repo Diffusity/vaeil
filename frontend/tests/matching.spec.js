@@ -9,25 +9,35 @@ async function login(page, name, password) {
   await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toBeVisible();
 }
 
-test('Admin proposes one Match, and only mutual acceptance opens a Conversation', async ({ page, browser }) => {
-  const left = await browser.newPage({ baseURL: 'http://127.0.0.1:8765' });
-  const right = await browser.newPage({ baseURL: 'http://127.0.0.1:8765' });
+test('Members review a Match sheet and only mutual acceptance opens a Conversation', async ({ page, browser, baseURL }) => {
+  const left = await browser.newPage({ baseURL, viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+  const right = await browser.newPage({ baseURL });
   try {
     await login(page, 'browser.admin', 'Fictional admin password');
     await page.getByRole('button', { name: 'Propose Matches', exact: true }).click({ timeout: 3500 });
     await expect(page.getByText('1 Match proposed.', { exact: true })).toBeVisible();
     await login(left, 'matching-a', 'Fictional chat password');
     await login(right, 'matching-b', 'Fictional chat password');
+    await expect(left.getByRole('heading', { name: 'Member Home', exact: true })).toBeVisible();
+    await left.getByRole('navigation', { name: 'Member navigation' }).getByRole('link', { name: 'Matches', exact: true }).click();
     const leftMatches = left.getByRole('region', { name: 'Matches', exact: true });
     const rightMatches = right.getByRole('region', { name: 'Matches', exact: true });
-    await expect(leftMatches.getByText('Watchtower', { exact: true })).toBeVisible();
-    await expect(leftMatches.getByText('<b>Quiet afternoons.</b>', { exact: true })).toBeVisible();
-    await expect(leftMatches.locator('b')).toHaveCount(0);
-    await expect(leftMatches).not.toContainText(/FictionalOrchard|matching-b@example\.invalid|2000-01-01/);
-    await leftMatches.getByRole('button', { name: 'Accept Match' }).click();
+    const details = leftMatches.getByRole('button', { name: 'View Watchtower’s profile' });
+    await details.click();
+    const sheet = left.getByRole('dialog', { name: 'Watchtower', exact: true });
+    await expect(sheet).toHaveCSS('animation-name', 'none');
+    await expect(sheet.getByText('<b>Quiet afternoons.</b>', { exact: true })).toBeVisible();
+    await expect(sheet.locator('b')).toHaveCount(0);
+    await expect(sheet).not.toContainText(/FictionalOrchard|matching-b@example\.invalid|2000-01-01/);
+    await left.keyboard.press('Escape');
+    await expect(sheet).toBeHidden();
+    await expect(details).toBeFocused();
+    await details.click();
+    await sheet.getByRole('button', { name: 'Accept Match' }).click();
     await expect(leftMatches.getByText('Waiting for the other Member.')).toBeVisible();
     await expect(leftMatches.getByRole('link', { name: 'Open Conversation' })).toHaveCount(0);
-    await rightMatches.getByRole('button', { name: 'Accept Match' }).click();
+    await rightMatches.getByRole('button', { name: 'View Horizon’s profile' }).click();
+    await right.getByRole('dialog').getByRole('button', { name: 'Accept Match' }).click();
     const rightLink = rightMatches.getByRole('link', { name: 'Open Conversation' });
     await expect(rightLink).toBeVisible();
     await leftMatches.getByRole('button', { name: 'Refresh Matches' }).click();
@@ -35,6 +45,7 @@ test('Admin proposes one Match, and only mutual acceptance opens a Conversation'
     await expect(leftLink).toHaveAttribute('href', await rightLink.getAttribute('href'));
     await leftLink.click();
     await expect(left.getByRole('region', { name: 'Conversation', exact: true })).toBeVisible();
+    await expect(left.getByRole('region', { name: 'Reveal', exact: true })).toBeVisible();
   } finally { await left.close(); await right.close(); }
 });
 
