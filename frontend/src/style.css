@@ -13,6 +13,11 @@ dd { margin: 0; font-weight: 600; }
 button { background: #284c3c; color: white; border: 0; padding: 12px 20px; border-radius: 6px; cursor: pointer; }
 button:focus-visible { outline: 3px solid #aa6f20; outline-offset: 3px; }
 footer { font-size: .8rem; color: #59675e; }
+.walkthrough { color: #faf5ee; background: #29243b; border-color: #29243b; }
+.walkthrough p { max-width: 48ch; }
+.walkthrough a { display: inline-block; border-radius: 6px; background: #efc594; color: #29243b; padding: 10px 16px; font-weight: 700; text-decoration: none; }
+.walkthrough a:hover { text-decoration: underline; }
+.walkthrough a:focus-visible { outline: 2px solid #faf5ee; outline-offset: 4px; }
 @media (max-width: 420px) { section { padding: 20px; } dl { grid-template-columns: 1fr; gap: 3px; } dd { margin-bottom: 12px; } }
 
 form { display: grid; gap: 0.8rem; }

@@ -47,6 +47,10 @@ Assumptions made by agents on this project when the answer wasn't fully specifie
 | A041 | 2026-10-24 | Replace Gemini/daily budget with a laptop-served local model through the owned LLM port, native Windows CPU baseline, Ollama/llama.cpp choice after measured feasibility. Authenticated proxy/tunnel and measured timeout/concurrency/bounded queue fail closed; no integration before note review. Local-model data restriction lifted, demo notice retained until consent/deletion plan. | Consolidated local-model decision; grade 9 contract, grade 10 conditional on uptime/consent. | User approves another runtime/provider or data/availability policy. | active | A034 |
 | A042 | 2026-10-24 | Matching is deterministic and values-only; gender/orientation omitted and future private preferences stay outside view types. Plan B drops explanation text and all listed optional features. | Consolidated scope instruction; no incompatible public AI explanation claim. | User restores scope based on velocity or changes Matching. | active | A037 |
 
+## Live submission walkthrough
+
+The submission URL remains the existing Vaeil service. The interactive demo is a separate route on that service with visibly fictional, page-local state and no API writes. Revisit this boundary when replacing simulated steps with verified backend features.
+
 ## 2026-10-23 confirmed workflow and policy updates
 
 - User approved the slice-2 public seam and authorized ticket publication, implementation, mutation checks, commits, push, and PR after showing the expanded red run, without another approval gate. PR review remains the gate before the next slice.

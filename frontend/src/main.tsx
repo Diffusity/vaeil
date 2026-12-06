@@ -54,6 +54,11 @@ function App() {
   const profile = view?.values_profile;
   return <main>
     <header><h1>Vaeil</h1><p>Meet through what matters.</p></header>
+    <section className="walkthrough" aria-labelledby="walkthrough-heading">
+      <h2 id="walkthrough-heading">Experience Vaeil</h2>
+      <p>Explore onboarding, curated Matches, Conversations, and Reveal with fictional Members.</p>
+      <a href="/demo">Explore interactive demo</a>
+    </section>
     <aside>Demo only — don't enter real personal details. This profile is fictional.</aside>
     <section aria-labelledby="profile-heading">
       <p className="eyebrow">Anonymous Values Profile</p>

@@ -8,6 +8,8 @@ This repository is the IT643 course project. The design and vocabulary live in [
 
 **Live fictional demo:** [vaeil-demo.onrender.com](https://vaeil-demo.onrender.com). Healthy/outage/recovery smoke passed on 11 November. The owner confirmed password rotation on 12 November, and healthy public smoke passed again. Actual host spin-down/platform-loader capture remains pending; live RAM graphs are unavailable on Free.
 
+Open **Explore interactive demo** from the live home page to try onboarding, a Match, Conversation, Reveal, and Admin review with fictional data. Demo actions reset on reload and stay in the browser. The app's existing sign-in remains on the home page.
+
 ## Status
 
 Slices 1 and 2 are merged into `master`: single-use Invite redemption behind an 18+ age gate, reject-free fail-closed Vetting, heuristic identifier scanning, and normalized in-memory Pseudonym claims. The retrospective tooling is also merged, including Windows CI. The current suite has 724 passing Python tests (702 product/domain/application/transport/storage/boundary and 22 tooling); 137 PostgreSQL variants are explicitly skipped locally and run in disposable-database CI, plus30browser tests; T1 merged with 401, and the earlier baseline was 122. The five benchmark cases guard the client; T2 adds 46 Conversation-domain cases without marking another rule done.
