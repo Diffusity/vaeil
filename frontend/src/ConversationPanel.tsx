@@ -128,7 +128,10 @@ export function ConversationPanel({ owner, conversationId, onUnauthorized }: { o
     const log = history.current;
     if (!log) return;
     log.scrollTop = scrollToOldest.current ? 0 : log.scrollHeight;
-    if (revealRecent.current) {
+    if (scrollToOldest.current) {
+      log.firstElementChild?.scrollIntoView({ block: 'nearest' });
+      scrollToOldest.current = false;
+    } else if (revealRecent.current) {
       log.lastElementChild?.scrollIntoView({ block: 'nearest' });
       revealRecent.current = false;
     }
@@ -218,7 +221,6 @@ export function ConversationPanel({ owner, conversationId, onUnauthorized }: { o
       <h1 id="conversation-heading">Conversation</h1>
       {view && !view.blocked && <a className="member-quiet" href="#member-reveal">View Reveal</a>}
     </header>
-    {view && !view.blocked && <RevealPanel conversationId={conversationId} onUnauthorized={onUnauthorized} onClosed={closeView} />}
     <p>Messages are checked before delivery. Demo only — use fictional details.</p>
     <button disabled={busy} onClick={() => void load()}>Refresh Conversation</button>
     <p className="timeline-notice" role="status">{view?.blocked ? 'This Conversation is closed.' : busy ? 'Checking…' : historyNotice}</p>
@@ -268,6 +270,7 @@ export function ConversationPanel({ owner, conversationId, onUnauthorized }: { o
           {item.retry_allowed && retry?.message_id === item.message_id && <button disabled={busy} onClick={() => void send(retry.text)}>Retry Message</button>}
         </li>)}
       </ul>
+      <RevealPanel conversationId={conversationId} onUnauthorized={onUnauthorized} onClosed={closeView} />
     </>}
   </section>;
 }
