@@ -144,10 +144,24 @@ class AdmissionApplication:
     def _principal(principal):
         return SessionPrincipal(principal.identity.member_id, principal.role, principal.admission)
 
-    def upload_private_photo(self, actor, media_type: str, content: bytes) -> str:
+    def upload_private_photo(self, actor, media_type: str, content: bytes, upload_key: str | None = None) -> str | None:
         with self.repository.transaction() as unit:
             self._require(unit, actor, Role.MEMBER)
-            photo_id = self.tokens.new_id()
+            if upload_key is None:
+                photo_id = self.tokens.new_id()
+            else:
+                photo_id = hashlib.sha256(f"{actor.principal_id}/{upload_key}".encode()).hexdigest()
+                digest = hashlib.sha256(media_type.encode() + b"\0")
+                digest.update(content)
+                fingerprint = digest.hexdigest()
+                previous = unit.photo_upload_digest(actor.principal_id, photo_id)
+                if previous == "":
+                    return None
+                if previous is not None:
+                    if previous != fingerprint:
+                        raise AdmissionConflictError("Upload key already used.")
+                    return photo_id
+                unit.record_photo_upload(actor.principal_id, photo_id, fingerprint)
             unit.add_private_photo(actor.principal_id, photo_id, media_type, content)
             unit.commit()
             return photo_id
@@ -156,6 +170,33 @@ class AdmissionApplication:
         with self.repository.transaction() as unit:
             self._require(unit, actor, Role.MEMBER)
             return unit.read_private_photo(actor.principal_id, photo_id)
+
+    def list_private_photos(self, actor):
+        with self.repository.transaction() as unit:
+            self._require(unit, actor, Role.MEMBER)
+            return {"photos": unit.list_private_photo_ids(actor.principal_id),
+                    "primary_photo_id": unit.primary_photo_id(actor.principal_id)}
+
+    def designate_photo(self, actor, photo_id: str) -> bool:
+        with self.repository.transaction() as unit:
+            self._require(unit, actor, Role.MEMBER)
+            changed = unit.designate_photo(actor.principal_id, photo_id)
+            unit.commit()
+            return changed
+
+    def replace_private_photo(self, actor, photo_id: str, media_type: str, content: bytes) -> bool:
+        with self.repository.transaction() as unit:
+            self._require(unit, actor, Role.MEMBER)
+            changed = unit.replace_private_photo(actor.principal_id, photo_id, media_type, content)
+            unit.commit()
+            return changed
+
+    def remove_private_photo(self, actor, photo_id: str) -> bool:
+        with self.repository.transaction() as unit:
+            self._require(unit, actor, Role.MEMBER)
+            removed = unit.remove_private_photo(actor.principal_id, photo_id)
+            unit.commit()
+            return removed
 
     def _require(self, unit, actor, role):
         principal = unit.get_principal(actor.principal_id) if isinstance(actor, SessionPrincipal) else None

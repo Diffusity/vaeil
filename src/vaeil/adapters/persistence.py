@@ -33,6 +33,17 @@ private_photos = Table(
     Column("media_type", String, nullable=False),
     Column("content", LargeBinary, nullable=False),
 )
+primary_photos = Table(
+    "primary_photos", metadata,
+    Column("owner_id", String, ForeignKey("principals.principal_id", ondelete="CASCADE"), primary_key=True),
+    Column("photo_id", String, ForeignKey("private_photos.photo_id", ondelete="CASCADE"), nullable=False),
+)
+photo_uploads = Table(
+    "photo_uploads", metadata,
+    Column("photo_id", String, primary_key=True),
+    Column("owner_id", String, ForeignKey("principals.principal_id", ondelete="CASCADE"), nullable=False),
+    Column("digest", String, nullable=False),
+)
 interview_generations = Table(
     "interview_generations", metadata,
     Column("owner_id", String, ForeignKey("principals.principal_id", ondelete="CASCADE"), primary_key=True),
@@ -183,9 +194,46 @@ def row_to_member(row) -> d.Member:
 
 
 class SqlUnitOfWork:
+    def primary_photo_id(self, owner_id: str) -> str | None:
+        return self._execute(select(primary_photos.c.photo_id).where(primary_photos.c.owner_id == owner_id)).scalar()
+
+    def designate_photo(self, owner_id: str, photo_id: str) -> bool:
+        owned = select(private_photos.c.photo_id).where(
+            private_photos.c.owner_id == owner_id, private_photos.c.photo_id == photo_id)
+        if self._execute(owned).scalar() is None:
+            return False
+        self._execute(delete(primary_photos).where(primary_photos.c.owner_id == owner_id))
+        self._execute(insert(primary_photos).values(owner_id=owner_id, photo_id=photo_id))
+        return True
+
+    def replace_private_photo(self, owner_id: str, photo_id: str, media_type: str, content: bytes) -> bool:
+        changed = self._execute(update(private_photos).where(private_photos.c.owner_id == owner_id,
+            private_photos.c.photo_id == photo_id).values(media_type=media_type, content=content))
+        return changed.rowcount == 1
+
+    def remove_private_photo(self, owner_id: str, photo_id: str) -> bool:
+        removed = self._execute(delete(private_photos).where(
+            private_photos.c.owner_id == owner_id, private_photos.c.photo_id == photo_id))
+        if removed.rowcount == 1:
+            # Retain the used upload key without retaining a fingerprint of removed bytes.
+            self._execute(update(photo_uploads).where(
+                photo_uploads.c.owner_id == owner_id, photo_uploads.c.photo_id == photo_id).values(digest=""))
+        return removed.rowcount == 1
+
+    def list_private_photo_ids(self, owner_id: str) -> list[str]:
+        photos = select(private_photos.c.photo_id).where(private_photos.c.owner_id == owner_id)
+        return list(self._execute(photos.order_by(private_photos.c.photo_id)).scalars())
+
     def add_private_photo(self, owner_id: str, photo_id: str, media_type: str, content: bytes) -> None:
         self._execute(insert(private_photos).values(owner_id=owner_id, photo_id=photo_id,
                                                     media_type=media_type, content=content))
+
+    def record_photo_upload(self, owner_id: str, photo_id: str, digest: str) -> None:
+        self._execute(insert(photo_uploads).values(owner_id=owner_id, photo_id=photo_id, digest=digest))
+
+    def photo_upload_digest(self, owner_id: str, photo_id: str) -> str | None:
+        return self._execute(select(photo_uploads.c.digest).where(
+            photo_uploads.c.owner_id == owner_id, photo_uploads.c.photo_id == photo_id)).scalar()
 
     def read_private_photo(self, owner_id: str, photo_id: str) -> tuple[str, bytes] | None:
         photo = self._execute(select(private_photos.c.media_type, private_photos.c.content).where(
