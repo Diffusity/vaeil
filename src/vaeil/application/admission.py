@@ -5,7 +5,7 @@ import hashlib
 from vaeil.domain import Applicant, Invite, MemberIdentity, Verdict, redeem_invite, vet
 from vaeil.domain.admission import validate_application_note
 from vaeil.domain.interview import interview_view
-from vaeil.domain.summary import check_summary, draft_summary
+from vaeil.domain.summary import UnsafeSummaryError, check_summary, draft_summary
 from vaeil.domain.authentication import (PrincipalRecord, ApplicationRecord, Role, AdmissionStatus,
                                          AdmissionDecision, AdmissionConflictError, AuthenticationError, AccessDeniedError,
                                          normalize_login_email)
@@ -305,14 +305,20 @@ class AdmissionApplication:
                 if correct_turn not in answers:
                     raise AdmissionConflictError("Select the interview answer to correct.")
                 answers[correct_turn] = answer
-            text = draft_summary(answers.values(), principal.identity)
+            try:
+                text = draft_summary(answers.values(), principal.identity)
+            except UnsafeSummaryError:
+                if answer is None:
+                    raise
+                draft_summary((answer,), principal.identity)
+                text = None
             if answer is not None:
                 unit.add_interview_turn(owner, len(turns), f"What would you like to say instead for answer {correct_turn + 1}?",
                                         answer, correct_turn=correct_turn)
-            state["draft"] = {"version": self.tokens.new_id(), "text": text}
+            state["draft"] = {"version": self.tokens.new_id(), "text": text} if text is not None else None
             unit.replace_summary(owner, "draft", state["draft"])
             unit.commit()
-            return state
+            return {**state, "needs_correction": True} if text is None else state
 
     def approve_summary(self, *, actor, version):
         with self.repository.transaction() as unit:

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 type Version = { version: string; text: string };
-type Summaries = { draft: Version | null; approved: Version | null };
+type Summaries = { draft: Version | null; approved: Version | null; needs_correction?: true };
 
 export function ProfileSummary({ generation, transcript, onCorrected, onSessionExpired }: {
   generation: number; transcript: { answer: string; correct_turn?: number }[];
@@ -56,7 +56,8 @@ export function ProfileSummary({ generation, transcript, onCorrected, onSessionE
       }
       setState(next);
       if (action === '/draft' && correcting) onCorrected();
-      setCorrecting(false);
+      setCorrecting(next.needs_correction === true);
+      if (next.needs_correction) setError('Correction saved privately. Review any other answers with identifying details.');
       setAnswer('');
       setTarget('');
     } catch {
