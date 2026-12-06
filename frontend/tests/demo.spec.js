@@ -7,6 +7,9 @@ test('walks through a fictional Match on the live app origin without API writes'
   await expect(page.getByText(/demo mode.*fictional data/i)).toBeVisible();
   const requests = [];
   page.on('request', request => requests.push(request.url()));
+  await page.getByRole('combobox', { name: 'Screen', exact: true }).selectOption('reveal');
+  await expect(page.getByText('Reveal requires an open Conversation.')).toBeVisible();
+  await page.getByRole('combobox', { name: 'Screen', exact: true }).selectOption('home');
   await page.getByRole('button', { name: 'Review Match' }).click();
   await expect(page.getByRole('button', { name: 'Accept Match' })).toBeDisabled();
   await page.getByRole('button', { name: 'Read Match explanation' }).click();

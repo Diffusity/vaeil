@@ -216,7 +216,8 @@ const views = {
     :heading('Voice call with Paper Fern')+stack(
       '<div class="voice-art" data-active="'+!state.callMuted+'"><div class="audio-line" aria-hidden="true"><i style="--bar:16px;--delay:0ms"></i><i style="--bar:32px;--delay:70ms"></i><i style="--bar:22px;--delay:140ms"></i></div><p>'+ (state.callMuted?'Muted':'Connected · simulated')+'</p></div>',
       actions(button(state.callMuted?'Unmute':'Mute','toggle-mute','secondary'),go('End call','chat'))),
-  reveal:()=>{const stages=['Ready for consent','Waiting for both','Identities shared'];const titles={locked:'Reveal is not yet available',ready:'Reveal is available',waiting:'You’ve given consent',complete:'Reveal complete'};const texts={locked:'Both Members need at least five delivered Messages each, 20 in total, and 72 hours since the first delivered Message.',ready:'You and Paper Fern must both consent.',waiting:'Your identity stays private while you wait.',complete:'You both consented and shared your identities.'};
+  reveal:()=>{if(state.match!=='accepted')return heading('Reveal')+stack(note('Reveal is unavailable','Reveal requires an open Conversation.'),go('Go to Matches','matches'));
+    const stages=['Ready for consent','Waiting for both','Identities shared'];const titles={locked:'Reveal is not yet available',ready:'Reveal is available',waiting:'You’ve given consent',complete:'Reveal complete'};const texts={locked:'Both Members need at least five delivered Messages each, 20 in total, and 72 hours since the first delivered Message.',ready:'You and Paper Fern must both consent.',waiting:'Your identity stays private while you wait.',complete:'You both consented and shared your identities.'};
     return heading('Reveal')+columns(stack(steps('Reveal progress',stages,{locked:-1,ready:0,waiting:1,complete:2}[state.reveal]),
       `<div class="reveal note with-mark ${state.reveal==='complete'?'complete':''}"><div><h3>${titles[state.reveal]}</h3><p>${texts[state.reveal]}</p></div>${mark}</div>`,
       state.reveal==='complete'?card('Mira Hayes','<p class="muted">Paper Fern</p><p>mira@example.invalid</p>'):card('Paper Fern','<strong>What you’ll share</strong><p>Legal name, email, and optional phone number. You can withdraw consent before Reveal completes.</p>'),
@@ -281,7 +282,7 @@ function move(route) {
   window.scrollTo(0,0);
 }
 function stay(message='') {
-  const action = document.activeElement?.dataset.action;
+  const action = document.activeElement?.dataset?.action;
   render(false);
   const replacement = action && Array.from(screen.querySelectorAll('button[data-action]'))
     .find(button => button.dataset.action === action && !button.disabled);
