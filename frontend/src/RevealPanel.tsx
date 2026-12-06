@@ -79,7 +79,7 @@ export function RevealPanel({ conversationId, onUnauthorized, onClosed }: {
     return () => operation.current?.abort();
   }, [perform]);
 
-  return <section aria-labelledby="reveal-heading">
+  return <section className="member-reveal" id="member-reveal" tabIndex={-1} aria-labelledby="reveal-heading">
     <h3 id="reveal-heading">Reveal</h3>
     <button disabled={busy} onClick={() => void perform()}>Refresh Reveal</button>
     {busy && <p role="status">Checking Reveal…</p>}

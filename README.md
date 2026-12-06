@@ -4,11 +4,11 @@ Values-based matching with AI-assisted safety for students and young professiona
 
 This repository is the IT643 course project. The design and vocabulary live in [DESIGN.md](DESIGN.md), [UBIQUITOUS_LANGUAGE.md](UBIQUITOUS_LANGUAGE.md), and [TESTING.md](TESTING.md).
 
-Approved Members land on Home. Open Matches to review a proposal or resume a mutually accepted Conversation. The profile button opens your Values Profile. Home uses the animated Wavelength reference and respects your device’s reduced-motion setting.
+Approved Members land on Home. Open Matches to review a proposal or resume a mutually accepted Conversation. The profile button opens your Values Profile. Home uses original Vaeil motion and respects your device’s reduced-motion setting. The homepage also links to a fictional walkthrough.
 
 **Demo only — do not enter real personal details.** The T6 registration form carries the same notice. Keep this notice until a consent and deletion plan exists; Render and Neon store app data. Seed personas are fictional. Local-model outside-user stretch requires uptime and consent planning.
 
-**Live fictional demo:** [vaeil-demo.onrender.com](https://vaeil-demo.onrender.com). Healthy/outage/recovery smoke passed on 11 November. The owner confirmed password rotation on 12 November, and healthy public smoke passed again. Actual host spin-down/platform-loader capture remains pending; live RAM graphs are unavailable on Free.
+**Live fictional demo:** [vaeil-demo.onrender.com](https://vaeil-demo.onrender.com). Healthy/outage/recovery smoke passed on 11 November. The owner confirmed password rotation on 12 November, and healthy public smoke passed again. The Render cold start and loader were verified on 6 December. Live RAM graphs are unavailable on Free.
 
 ## Status
 
@@ -70,7 +70,7 @@ T3 adds the local same-origin synthetic demo: health and anonymous Member endpoi
 ## T5 repository status
 
 [PR #22](https://github.com/Diffusity/vaeil/pull/22) adds one SQLAlchemy Core implementation for SQLite/PostgreSQL, atomic normalized-Pseudonym ownership, Conversation state storage, rollback/append-only audit and opaque server-session records. T6 implements auth/admission and their audit emission; T7 adds Message review/delivery audit events locally; T8 adds Reveal audit events and T9 adds Escalated queue decisions; T11 adds Block and Report locally for review. Local repository callers default to `sqlite:///vaeil.sqlite`; the existing five-command run needs no database install. The fixed anonymous endpoint remains independent of product storage; T6 auth/profile operations use repositories. Contract CI uses disposable PostgreSQL, never the deployment database. An isolated fictional Neon fixture survived a Render restart on 14 November. The live T9 deployment includes T6 persistence and the owner verified the Invite-to-profile path; the restart probe did not exercise the product APIs. Rule 5 remains partial.
-T4 merged in PR #21 (d16c32f), with disclosed operational limitations accepted on 14 November: `/api/ready` reports200/503 independently of health and caches the bounded read-only DB probe for30seconds. With no DATABASE_URL locally it returns503 while the demo works. The five local commands are unchanged. The fictional Render/Neon deployment and live healthy/outage/recovery smoke are verified; recovery is in `docs/deployment/recovery.md`. Password rotation is owner-confirmed and public readiness passed afterward. Actual host spin-down/platform loader remains unverified; live RAM graphs require paid compute, which is outside scope. #11 stays open for the outstanding operational evidence and future registration notice.
+T4 merged in PR #21 (d16c32f), with disclosed operational limitations accepted on 14 November: `/api/ready` reports200/503 independently of health and caches the bounded read-only DB probe for30seconds. With no DATABASE_URL locally it returns503 while the demo works. The five local commands are unchanged. The fictional Render/Neon deployment and live healthy/outage/recovery smoke are verified; recovery is in `docs/deployment/recovery.md`. Password rotation is owner-confirmed and public readiness passed afterward. The 6 December closeout verified the platform loader, first database readiness probe, and live registration notice. See [T4 closeout](docs/logs/sessions/2026-12-06-t4-closeout.md).
 
 
 

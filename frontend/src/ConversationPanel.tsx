@@ -213,8 +213,11 @@ export function ConversationPanel({ owner, conversationId, onUnauthorized }: { o
     event.preventDefault(); void send(text);
   }
 
-  return <section aria-labelledby="conversation-heading">
-    <h2 id="conversation-heading">Conversation</h2>
+  return <section className="member-conversation" aria-labelledby="conversation-heading">
+    <header className="member-panel-heading">
+      <h1 id="conversation-heading">Conversation</h1>
+      {view && !view.blocked && <a className="member-quiet" href="#member-reveal">View Reveal</a>}
+    </header>
     {view && !view.blocked && <RevealPanel conversationId={conversationId} onUnauthorized={onUnauthorized} onClosed={closeView} />}
     <p>Messages are checked before delivery. Demo only — use fictional details.</p>
     <button disabled={busy} onClick={() => void load()}>Refresh Conversation</button>

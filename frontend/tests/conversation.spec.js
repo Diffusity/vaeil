@@ -10,6 +10,7 @@ async function signIn(page, identifier) {
 }
 
 test('unsent Conversation draft returns to its owner and stays private on a shared device', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await signIn(page, 'browser-a');
   const composer = page.getByLabel('Message', { exact: true });
   const sent = [];
@@ -19,6 +20,8 @@ test('unsent Conversation draft returns to its owner and stays private on a shar
   const draft = 'A fictional unsent note about our museum visit.';
   await composer.fill(draft);
   await page.getByRole('button', { name: 'Home', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Member Home' })).toBeVisible();
+  await expect(page.locator('.member-art-ring').first()).toHaveCSS('animation-name', 'none');
   await expect(page.getByRole('button', { name: 'Another prompt' })).toBeVisible();
   await page.goto('/?conversation=browser-conversation');
   await expect(composer).toHaveValue(draft);

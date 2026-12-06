@@ -26,3 +26,8 @@ form .profile-choice { display: flex; align-items: center; gap: 0.5rem; }
 .profile-choice input { width: auto; }
 .message-body { white-space: pre-wrap; overflow-wrap: anywhere; }
 button:disabled { opacity: 0.65; cursor: wait; }
+.walkthrough { color: #faf5ee; background: #29243b; border-color: #29243b; }
+.walkthrough p { max-width: 48ch; }
+.walkthrough a { display: inline-block; border-radius: 6px; background: #efc594; color: #29243b; padding: 10px 16px; font-weight: 700; text-decoration: none; }
+.walkthrough a:hover { text-decoration: underline; }
+.walkthrough a:focus-visible { outline: 2px solid #faf5ee; outline-offset: 4px; }
