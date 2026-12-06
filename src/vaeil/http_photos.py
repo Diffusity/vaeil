@@ -63,6 +63,8 @@ def attach_photo_routes(app, provider, *, actor, check_origin, safe_response):
             except ValueError:
                 return safe_response({"reason": "invalid_upload_key"}, 400)
         photo_id = await run_in_threadpool(application.upload_private_photo, principal, media_type, image, upload_key)
+        if photo_id is None:
+            return safe_response({"reason": "photo_removed"}, 410)
         response = safe_response({"photo_id": photo_id}, 201)
         response.headers["Location"] = f"/api/me/photos/{photo_id}"
         return response

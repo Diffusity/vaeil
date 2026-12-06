@@ -144,18 +144,24 @@ class AdmissionApplication:
     def _principal(principal):
         return SessionPrincipal(principal.identity.member_id, principal.role, principal.admission)
 
-    def upload_private_photo(self, actor, media_type: str, content: bytes, upload_key: str | None = None) -> str:
+    def upload_private_photo(self, actor, media_type: str, content: bytes, upload_key: str | None = None) -> str | None:
         with self.repository.transaction() as unit:
             self._require(unit, actor, Role.MEMBER)
             if upload_key is None:
                 photo_id = self.tokens.new_id()
             else:
                 photo_id = hashlib.sha256(f"{actor.principal_id}/{upload_key}".encode()).hexdigest()
-                previous = unit.read_private_photo(actor.principal_id, photo_id)
+                digest = hashlib.sha256(media_type.encode() + b"\0")
+                digest.update(content)
+                fingerprint = digest.hexdigest()
+                previous = unit.photo_upload_digest(actor.principal_id, photo_id)
+                if previous == "":
+                    return None
                 if previous is not None:
-                    if previous != (media_type, content):
+                    if previous != fingerprint:
                         raise AdmissionConflictError("Upload key already used.")
                     return photo_id
+                unit.record_photo_upload(actor.principal_id, photo_id, fingerprint)
             unit.add_private_photo(actor.principal_id, photo_id, media_type, content)
             unit.commit()
             return photo_id

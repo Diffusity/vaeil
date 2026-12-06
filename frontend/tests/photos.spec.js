@@ -74,7 +74,17 @@ test('owner inspects, designates, replaces and removes a private photo', async (
   await page.keyboard.press('Escape');
   await expect(preview).toBeFocused();
   await preview.click();
+  let firstRemoval = true;
+  await page.route('**/api/me/photos/*', async route => {
+    if (route.request().method() === 'DELETE' && firstRemoval) {
+      firstRemoval = false;
+      expect((await route.fetch()).status()).toBe(204);
+      await route.abort('failed');
+    } else await route.continue();
+  });
   await viewer.getByRole('button', { name: 'Remove photo' }).click();
+  await viewer.getByRole('button', { name: 'Confirm removal' }).click();
+  await expect(viewer.getByRole('alert')).toBeVisible();
   await viewer.getByRole('button', { name: 'Confirm removal' }).click();
   await expect(collection.getByText('0 of 6 photos uploaded')).toBeVisible();
   expect((await page.request.get(url)).status()).toBe(404);
