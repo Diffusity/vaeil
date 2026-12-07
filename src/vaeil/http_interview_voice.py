@@ -3,8 +3,7 @@
 from fastapi import Depends, Request, Response
 from starlette.concurrency import run_in_threadpool
 
-from vaeil.adapters.google_speech import SpeechUnavailable
-from vaeil.domain.interview import spoken_interview_prompt
+from vaeil.domain.interview import SpeechUnavailable, spoken_interview_prompt
 
 MAX_AUDIO_BYTES = 1024 * 1024
 AUDIO_FORMATS = {
@@ -21,12 +20,12 @@ def attach_interview_voice_routes(app, provider, *, speech, actor, check_origin,
             audio = speech.synthesize(spoken_interview_prompt(len(interview["transcript"])))
         except SpeechUnavailable:
             return safe_response({"reason": "speech_unavailable"}, 503)
-        return Response(audio, media_type="audio/mpeg", headers={"Cache-Control": "no-store"})
+        return Response(audio, media_type=speech.audio_type, headers={"Cache-Control": "no-store"})
 
     @app.post("/api/me/interview/voice/transcribe", dependencies=[Depends(check_origin)])
     async def transcribe(request: Request, principal=Depends(actor), application=Depends(provider)):
         await run_in_threadpool(application.own_interview, actor=principal)
-        if request.headers.get("x-vaeil-voice-consent") != "yes":
+        if request.headers.get("x-vaeil-voice-consent") != speech.consent:
             return safe_response({"reason": "voice_consent_required"}, 400)
         media_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
         if media_type not in AUDIO_FORMATS:

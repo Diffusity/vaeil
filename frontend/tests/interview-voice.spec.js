@@ -49,3 +49,30 @@ test('Member chooses which recording to transcribe and reviews it before saving'
   await expect(answer).toHaveValue('I enjoy quiet walks.');
   expect(transcriptions).toBe(1);
 });
+
+test('AI coaching uses the displayed fictional example without sending a draft', async ({ page, baseURL }) => {
+  const login = await page.request.post('/api/sessions', {
+    headers: { Origin: baseURL },
+    data: { email: 'browser-a@example.invalid', password: 'Fictional chat password' },
+  });
+  expect(login.ok()).toBeTruthy();
+  await page.route('**/api/me/interview', async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: {
+      ...await response.json(), coaching_example: 'I would invite a Match for a quiet walk.',
+    } });
+  });
+  await page.route('**/api/me/interview/coaching/example', async route => {
+    expect(route.request().postData()).toBeNull();
+    await route.fulfill({ json: { suggestion: 'Suggest a time and make it easy to decline.' } });
+  });
+  await page.goto('/#profile');
+  const interview = page.getByRole('region', { name: 'Private interview', exact: true });
+  const answer = interview.getByRole('textbox');
+  await answer.fill('Private draft answer');
+  const coaching = interview.getByRole('group', { name: 'AI coaching practice' });
+  await expect(coaching.getByText(/fictional example/i)).toBeVisible();
+  await coaching.getByRole('button', { name: 'Get a coaching suggestion' }).click();
+  await expect(coaching.getByRole('status')).toHaveText('Suggest a time and make it easy to decline.');
+  await expect(answer).toHaveValue('Private draft answer');
+});

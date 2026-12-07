@@ -1,4 +1,11 @@
 """Questions retain the interviewee's own context without sending it to a provider."""
+
+
+class SpeechUnavailable(ValueError):
+    """The interview provider could not produce a usable result."""
+
+
+FICTIONAL_COACHING_EXAMPLE = "I like quiet walks and would like to invite my Match to one, but I am unsure how to ask."
 FIRST_QUESTION = "What is something you value doing with the people closest to you?"
 FOLLOW_UPS = (
     "What makes that experience important to you?",

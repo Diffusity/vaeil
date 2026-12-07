@@ -3,7 +3,9 @@ import { useEffect, useRef, useState } from 'react';
 const formats = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus'];
 const voicePath = '/api/me/interview/voice/';
 
-export function InterviewVoice({ onUseText, onSessionExpired }: {
+export function InterviewVoice({ provider, consentValue, onUseText, onSessionExpired }: {
+  provider: string;
+  consentValue: string;
   onUseText: (text: string) => void;
   onSessionExpired: () => void;
 }) {
@@ -79,7 +81,7 @@ export function InterviewVoice({ onUseText, onSessionExpired }: {
       const response = await fetch(voicePath + kind, {
         method: 'POST', signal, cache: 'no-store',
         ...(kind === 'transcribe' && clip ? {
-          body: clip, headers: { 'Content-Type': clip.type, 'X-Vaeil-Voice-Consent': 'yes' },
+          body: clip, headers: { 'Content-Type': clip.type, 'X-Vaeil-Voice-Consent': consentValue },
         } : {}),
       });
       if (signal.aborted) return;
@@ -98,7 +100,7 @@ export function InterviewVoice({ onUseText, onSessionExpired }: {
         setTranscript(text);
       }
     } catch {
-      if (!signal.aborted) setError('Google speech is unavailable. You can continue by typing.');
+      if (!signal.aborted) setError('Voice is unavailable. You can continue by typing.');
     } finally {
       if (!signal.aborted) {
         if (kind === 'transcribe') setClip(null);
@@ -114,7 +116,7 @@ export function InterviewVoice({ onUseText, onSessionExpired }: {
     {mimeType && typeof navigator.mediaDevices?.getUserMedia === 'function' ? <>
       <label className="profile-choice"><input type="checkbox" checked={consent} disabled={recording || busy}
         onChange={event => { setConsent(event.target.checked); if (!event.target.checked) setClip(null); }} />
-        Send my selected recording to Google Cloud for transcription
+        Send my selected recording to {provider} for transcription
       </label>
       <p>Practice with fictional details. Record up to 30 seconds, then choose whether to transcribe it.</p>
       {recording

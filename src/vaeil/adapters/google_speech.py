@@ -10,11 +10,14 @@ from google.auth.transport.requests import AuthorizedSession
 from requests import RequestException
 
 
-class SpeechUnavailable(ValueError):
-    """The provider could not produce a usable result."""
+from vaeil.domain.interview import SpeechUnavailable
 
 
 class GoogleInterviewSpeech:
+    provider = "Google Cloud"
+    consent = "yes"
+    audio_type = "audio/mpeg"
+
     def __init__(self):
         self._capacity = BoundedSemaphore(2)
 

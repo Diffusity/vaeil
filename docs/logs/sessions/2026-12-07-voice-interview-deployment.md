@@ -1,0 +1,13 @@
+# 2026-12-07 Voice interview deployment
+
+- Published the voice interview build at 9870ea1a63ce0991904fe1b05c3fd55677f9d25e in https://github.com/Diffusity/vaeil/pull/84. GitHub checks started.
+- No local Google Cloud application credentials were found. The console asked the account owner to verify their sign-in, so control of that tab was handed over.
+- Pending an existing billing-enabled project and usable credentials, then Render configuration, a verified deployment, and a live synthetic voice check. No live configuration was changed.
+
+- After sign-in, Google Cloud showed repoSphere selected and billing disabled on every visible project. The billing page was handed back for account-owner action. The container and secret-scanning checks passed, and the Windows and repository checks were still running. Render configuration and the live site were untouched.
+
+## Groq alternative
+
+- The user requested an alternative provider and an AI coaching API while the Google billing setup was blocked. Groq is opt-in for English voice practice. Consent names the active provider and is bound to it.
+- Coaching for the demo uses a fixed fictional example and reads no Member content into the provider request. Revisit the scope if the user approves a provider and data policy for personalized coaching.
+- Local results: seven Python checks passed, two PostgreSQL variants skipped, two Chromium scenarios passed, and the frontend build, type check and Ruff passed. Provider requests used fixtures. Render still needs a Groq API key before live verification.

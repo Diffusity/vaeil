@@ -3,12 +3,16 @@ from fastapi.testclient import TestClient
 from test_t6_application import app_for
 from test_t7_application import setup
 from test_t7_http import login
-from vaeil.adapters.google_speech import SpeechUnavailable
+from vaeil.domain.interview import SpeechUnavailable
 from vaeil.adapters.persistence import open_repository
 from vaeil.web import create_app
 
 
 class SpeechFixture:
+    provider = "Google Cloud"
+    consent = "yes"
+    audio_type = "audio/mpeg"
+
     def __init__(self):
         self.calls = []
 
@@ -68,3 +72,30 @@ def test_provider_failure_keeps_interview_usable(tmp_path, monkeypatch):
             assert failed.status_code == 503
             assert failed.json() == {"reason": "speech_unavailable"}
             assert client.post("/api/me/interview/answers", json={"answer": "Typed answer."}).status_code == 200
+
+def test_configured_groq_voice_and_coaching_are_member_only(tmp_path, monkeypatch):
+    from vaeil.adapters.groq_interview import GroqInterview
+
+    monkeypatch.setenv("VAEIL_GROQ_INTERVIEW", "1")
+    monkeypatch.setenv("GROQ_API_KEY", "fictional-token")
+    monkeypatch.setattr(GroqInterview, "coach_fictional_example", lambda self: "Offer an easy way to decline.")
+    with open_repository("sqlite:///" + (tmp_path / "coaching.sqlite").as_posix()) as repo:
+        setup(repo)
+        with TestClient(create_app(admission_application=app_for(repo)),
+                        base_url="https://testserver", headers={"Origin": "https://testserver"}) as client:
+            root = "/api/me/interview"
+            coaching = root + "/coaching/example"
+            assert client.post(coaching).status_code == 401
+            login(client, "admin")
+            assert client.post(coaching).status_code == 403
+            login(client, "a")
+            view = client.get(root).json()
+            assert view["voice_provider"] == "Groq"
+            assert view["voice_consent"] == "groq"
+            assert "quiet walks" in view["coaching_example"]
+            assert client.post(root + "/voice/transcribe", headers={"X-Vaeil-Voice-Consent": "yes"}).status_code == 400
+            assert client.post(coaching, headers={"Origin": "https://other.invalid"}).status_code == 403
+            result = client.post(coaching, json={"answer": "DO NOT SEND"})
+            assert result.json() == {"suggestion": "Offer an easy way to decline."}
+            assert result.headers["cache-control"] == "no-store"
+            assert client.get(root).json()["transcript"] == []
