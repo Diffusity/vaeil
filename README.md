@@ -53,6 +53,12 @@ Open http://127.0.0.1:8000 and stop with Ctrl+C. **Demo only — don't enter rea
 
 After setup, Python checks use `.venv\Scripts\python.exe scripts/check.py`. Frontend checks use `npm.cmd run typecheck --prefix frontend` and `npm.cmd test --prefix frontend`; local browser tests use installed Microsoft Edge, while CI installs Chromium. Browser tests launch/stop their own local server. The suite includes loopback HTTP/browser tests; it uses no live LLM or production database; browser tests own a temporary SQLite fixture. Windows CI runs the Python checks, typecheck, frontend build and browser tests.
 
+## Optional Google Cloud voice interview
+
+Enable Cloud Text-to-Speech and Cloud Speech-to-Text in a Google Cloud project. Configure Application Default Credentials for the server and set `VAEIL_GOOGLE_SPEECH=1`. On Render, supply the credentials through a secret file and point `GOOGLE_APPLICATION_CREDENTIALS` to its path. For a local run, configured Google Cloud CLI application-default credentials also work. Both APIs use English (US). [Google Cloud authentication](https://docs.cloud.google.com/text-to-speech/docs/authentication)
+
+Voice practice appears under **Profile → Private interview** for an approved Member. Google synthesizes only the generic question. The Member chooses whether to send a recording for transcription, reviews the result, and saves an answer through the existing text interview. Vaeil keeps recordings out of the database. The public walkthrough remains a fictional simulation.
+
 ## Repository layout
 
 - `src/vaeil/domain/` — pure domain core: no frameworks, no database, no LLM SDK.

@@ -7,11 +7,14 @@ FOLLOW_UPS = (
 )
 
 
+def spoken_interview_prompt(turn_count: int) -> str:
+    return FOLLOW_UPS[(turn_count - 1) % len(FOLLOW_UPS)] if turn_count else FIRST_QUESTION
+
+
 def interview_view(turns: list[dict[str, str]], generation: int):
-    question = FIRST_QUESTION
+    question = spoken_interview_prompt(len(turns))
     if turns:
         answer = turns[-1]["answer"]
         excerpt = answer if len(answer) <= 120 else answer[:117].rstrip() + "…"
-        prompt = FOLLOW_UPS[(len(turns) - 1) % len(FOLLOW_UPS)]
-        question = f'You mentioned “{excerpt}”. {prompt}'
+        question = f'You mentioned “{excerpt}”. {question}'
     return {"transcript": turns, "question": question, "generation": generation}

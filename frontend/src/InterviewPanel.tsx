@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { ProfileSummary } from './ProfileSummary';
+import { InterviewVoice } from './InterviewVoice';
 
-type Interview = { question: string; transcript: { question: string; answer: string; correct_turn?: number }[]; generation: number };
+type Interview = { question: string; transcript: { question: string; answer: string; correct_turn?: number }[]; generation: number; voice_available?: boolean };
 
 export function InterviewPanel({ onSessionExpired }: { onSessionExpired: () => void }) {
   const [interview, setInterview] = useState<Interview | null>(null);
@@ -87,6 +88,8 @@ export function InterviewPanel({ onSessionExpired }: { onSessionExpired: () => v
           void request('DELETE');
         }}>Confirm deletion</button>
       </dialog>
+      {interview.voice_available && <InterviewVoice key={interview.generation + ':' + interview.transcript.length}
+        onUseText={text => { setAnswer(text); composer.current?.focus(); }} onSessionExpired={onSessionExpired} />}
       <form onSubmit={submit}>
         <label htmlFor="interview-answer">{interview.question}</label>
         <textarea ref={composer} id="interview-answer" maxLength={2000} value={answer} onChange={e => setAnswer(e.target.value)} disabled={busy} required />

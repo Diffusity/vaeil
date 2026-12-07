@@ -37,8 +37,12 @@ def demo_member() -> Member:
     return Member(identity, Pseudonym("Comet"), profile)
 
 
-def create_app(*, admission_application=None, message_application=None, reveal_application=None) -> FastAPI:
+def create_app(*, admission_application=None, message_application=None, reveal_application=None,
+               interview_speech=None) -> FastAPI:
     runtime = RuntimeAdmission()
+    if interview_speech is None and os.environ.get("VAEIL_GOOGLE_SPEECH") == "1":
+        from vaeil.adapters.google_speech import GoogleInterviewSpeech
+        interview_speech = GoogleInterviewSpeech()
 
     @asynccontextmanager
     async def lifespan(app):
@@ -65,7 +69,8 @@ def create_app(*, admission_application=None, message_application=None, reveal_a
         return SafetyApplication(application.repository, tokens=application.tokens, clock=application.clock)
 
     attach_admission_routes(app, admission_provider, message_provider=message_provider,
-                            reveal_provider=reveal_provider, matching_provider=matching_provider, safety_provider=safety_provider)
+                            reveal_provider=reveal_provider, matching_provider=matching_provider,
+                            safety_provider=safety_provider, interview_speech=interview_speech)
     member = demo_member()
     context = ConversationRevealState("demo-pair", ("demo-subject", "demo-viewer"), False)
 

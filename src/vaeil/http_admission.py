@@ -19,7 +19,8 @@ from vaeil.domain.summary import UnsafeSummaryError
 COOKIE = "vaeil_session"
 
 
-def attach_admission_routes(app, provider, *, message_provider=None, reveal_provider=None, matching_provider=None, safety_provider=None):
+def attach_admission_routes(app, provider, *, message_provider=None, reveal_provider=None, matching_provider=None,
+                            safety_provider=None, interview_speech=None):
     def safe_response(payload, status=200):
         return JSONResponse(payload, status_code=status, headers={"Cache-Control": "no-store"})
 
@@ -110,7 +111,15 @@ def attach_admission_routes(app, provider, *, message_provider=None, reveal_prov
 
     @app.get("/api/me/interview")
     def interview(principal=Depends(actor), application=Depends(provider)):
-        return safe_response(application.own_interview(actor=principal))
+        view = application.own_interview(actor=principal)
+        if interview_speech is not None:
+            view["voice_available"] = True
+        return safe_response(view)
+
+    if interview_speech is not None:
+        from vaeil.http_interview_voice import attach_interview_voice_routes
+        attach_interview_voice_routes(app, provider, speech=interview_speech, actor=actor,
+                                      check_origin=check_origin, safe_response=safe_response)
 
     def interview_generation(body):
         generation = body.get("generation", 0)
