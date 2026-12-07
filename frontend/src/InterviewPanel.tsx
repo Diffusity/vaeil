@@ -4,7 +4,7 @@ import { ProfileSummary } from './ProfileSummary';
 import { InterviewVoice } from './InterviewVoice';
 import { InterviewCoaching } from './InterviewCoaching';
 
-type Interview = { question: string; transcript: { question: string; answer: string; correct_turn?: number }[]; generation: number; voice_available?: boolean; voice_provider?: string; voice_consent?: string; spoken_prompt?: string; coaching_example?: string };
+type Interview = { question: string; transcript: { question: string; answer: string; correct_turn?: number }[]; generation: number; voice_available?: boolean; voice_provider?: string; voice_consent?: string; coaching_example?: string };
 
 export function InterviewPanel({ onSessionExpired }: { onSessionExpired: () => void }) {
   const [interview, setInterview] = useState<Interview | null>(null);
@@ -90,7 +90,7 @@ export function InterviewPanel({ onSessionExpired }: { onSessionExpired: () => v
         }}>Confirm deletion</button>
       </dialog>
       {interview.voice_available && <InterviewVoice key={interview.generation + ':' + interview.transcript.length}
-        provider={interview.voice_provider ?? 'Google Cloud'} consentValue={interview.voice_consent ?? 'yes'} fallbackPrompt={interview.spoken_prompt}
+        provider={interview.voice_provider ?? 'Google Cloud'} consentValue={interview.voice_consent ?? 'yes'}
         onUseText={text => { setAnswer(text); composer.current?.focus(); }} onSessionExpired={onSessionExpired} />}
       {interview.coaching_example && <InterviewCoaching example={interview.coaching_example}
         onSessionExpired={onSessionExpired} />}

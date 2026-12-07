@@ -40,7 +40,6 @@ def test_voice_prompt_omits_private_answer_and_transcription_requires_consent(tm
             login(client, "a")
             assert client.get(root).json()["voice_available"] is True
             assert client.post(root + "/answers", json={"answer": "My private answer."}).status_code == 200
-            assert client.get(root).json()["spoken_prompt"] == "What makes that experience important to you?"
             audio = client.post(prompt)
             assert audio.content == b"fictional MP3"
             assert audio.headers["content-type"] == "audio/mpeg"
@@ -69,9 +68,11 @@ def test_provider_failure_keeps_interview_usable(tmp_path, monkeypatch):
         with TestClient(create_app(admission_application=app_for(repo), interview_speech=speech),
                         base_url="https://testserver", headers={"Origin": "https://testserver"}) as client:
             login(client, "a")
-            failed = client.post("/api/me/interview/voice/prompt")
-            assert failed.status_code == 503
-            assert failed.json() == {"reason": "speech_unavailable"}
+            playback = client.post("/api/me/interview/voice/prompt")
+            assert playback.status_code == 200
+            assert playback.headers["x-vaeil-prompt-source"] == "bundled"
+            assert playback.headers["content-type"] == "audio/mpeg"
+            assert playback.content.startswith(b"ID3")
             assert client.post("/api/me/interview/answers", json={"answer": "Typed answer."}).status_code == 200
 
 def test_configured_groq_voice_and_coaching_are_member_only(tmp_path, monkeypatch):

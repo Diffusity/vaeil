@@ -16,3 +16,5 @@
 
 - Render deployed the checked Groq build at f38eb358ad0e03cac24eadd1f9b3cd8f3e26d51c. One fictional Member with no publishable profile received a live coaching suggestion. Groq transcribed a synthetic answer, the endpoint required Groq-specific consent, and the saved transcript stayed empty.
 - The live Groq speech request failed. The follow-up provides an opt-in local browser voice for the generic prompt only, and records redacted upstream statuses to make cloud playback failures diagnosable.
+
+- Replaced the device-voice experiment with four bundled generic prompt clips for browsers that lack device speech synthesis. The clips are generated locally with Piper using LJ Speech. The server returns a normal audio response when cloud playback fails. Focused HTTP checks passed against the recordings.

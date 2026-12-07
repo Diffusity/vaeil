@@ -1,5 +1,8 @@
 """Same-origin, Member-only access to the optional voice interview controls."""
 
+from hashlib import sha256
+from importlib.resources import files
+
 from fastapi import Depends, Request, Response
 from starlette.concurrency import run_in_threadpool
 
@@ -16,11 +19,24 @@ def attach_interview_voice_routes(app, provider, *, speech, actor, check_origin,
     @app.post("/api/me/interview/voice/prompt", dependencies=[Depends(check_origin)])
     def voice_prompt(principal=Depends(actor), application=Depends(provider)):
         interview = application.own_interview(actor=principal)
+        prompt = spoken_interview_prompt(len(interview["transcript"]))
+        media_type = speech.audio_type
+        source = "cloud"
         try:
-            audio = speech.synthesize(spoken_interview_prompt(len(interview["transcript"])))
+            audio = speech.synthesize(prompt)
         except SpeechUnavailable:
-            return safe_response({"reason": "speech_unavailable"}, 503)
-        return Response(audio, media_type=speech.audio_type, headers={"Cache-Control": "no-store"})
+            filename = sha256(prompt.encode()).hexdigest()[:16] + ".mp3"
+            recording = files("vaeil").joinpath("interview_prompts", filename)
+            try:
+                audio = recording.read_bytes()
+            except OSError:
+                return safe_response({"reason": "speech_unavailable"}, 503)
+            media_type = "audio/mpeg"
+            source = "bundled"
+        return Response(audio, media_type=media_type, headers={
+            "Cache-Control": "no-store",
+            "X-Vaeil-Prompt-Source": source,
+        })
 
     @app.post("/api/me/interview/voice/transcribe", dependencies=[Depends(check_origin)])
     async def transcribe(request: Request, principal=Depends(actor), application=Depends(provider)):

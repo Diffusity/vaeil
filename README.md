@@ -55,7 +55,7 @@ After setup, Python checks use `.venv\Scripts\python.exe scripts/check.py`. Fron
 
 ## Optional Groq voice interview and AI coaching
 
-For the approved Member's private interview, set `VAEIL_GROQ_INTERVIEW=1` and store `GROQ_API_KEY` as a server-side Render environment variable. This enables Orpheus English prompt playback, Whisper transcription, and a coaching suggestion generated from a fixed fictional example. The browser names Groq when asking for recording consent. Coaching does not send Member answers or save suggestions. Groq takes precedence when both providers are configured. If cloud playback fails, supported browsers can speak the generic prompt with an English device voice. The typed interview remains available during a provider outage.
+For the approved Member's private interview, set `VAEIL_GROQ_INTERVIEW=1` and store `GROQ_API_KEY` as a server-side Render environment variable. This enables Orpheus English prompt playback, Whisper transcription, and a coaching suggestion generated from a fixed fictional example. The browser names Groq when asking for recording consent. Coaching does not send Member answers or save suggestions. Groq takes precedence when both providers are configured. If cloud playback fails, Vaeil plays a bundled recording of the generic prompt. The typed interview remains available during a provider outage. The fallback clips use Piper's LJ Speech voice. [Voice model card](https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_US/ljspeech/medium/MODEL_CARD)
 
 ## Optional Google Cloud voice interview
 

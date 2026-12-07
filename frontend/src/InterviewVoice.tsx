@@ -3,10 +3,9 @@ import { useEffect, useRef, useState } from 'react';
 const formats = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus'];
 const voicePath = '/api/me/interview/voice/';
 
-export function InterviewVoice({ provider, consentValue, fallbackPrompt, onUseText, onSessionExpired }: {
+export function InterviewVoice({ provider, consentValue, onUseText, onSessionExpired }: {
   provider: string;
   consentValue: string;
-  fallbackPrompt?: string;
   onUseText: (text: string) => void;
   onSessionExpired: () => void;
 }) {
@@ -16,9 +15,6 @@ export function InterviewVoice({ provider, consentValue, fallbackPrompt, onUseTe
   const [clip, setClip] = useState<Blob | null>(null);
   const [transcript, setTranscript] = useState('');
   const [promptUrl, setPromptUrl] = useState('');
-  const [offerDeviceVoice, setOfferDeviceVoice] = useState(false);
-  const [speaking, setSpeaking] = useState(false);
-  const deviceSpeech = useRef<SpeechSynthesisUtterance | null>(null);
   const [error, setError] = useState('');
   const scope = useRef<AbortController | null>(null);
   const recorder = useRef<MediaRecorder | null>(null);
@@ -30,7 +26,6 @@ export function InterviewVoice({ provider, consentValue, fallbackPrompt, onUseTe
     scope.current = controller;
     return () => {
       controller.abort();
-      if (deviceSpeech.current) window.speechSynthesis.cancel();
       window.clearTimeout(timer.current);
       if (recorder.current?.state === 'recording') recorder.current.stop();
       recorder.current?.stream.getTracks().forEach(track => track.stop());
@@ -77,38 +72,11 @@ export function InterviewVoice({ provider, consentValue, fallbackPrompt, onUseTe
     }
   }
 
-  function playOnDevice() {
-    const synth = window.speechSynthesis;
-    const voice = synth?.getVoices().find(candidate => candidate.localService && /^en(?:-|$)/i.test(candidate.lang));
-    if (!voice || !fallbackPrompt || typeof window.SpeechSynthesisUtterance !== 'function') {
-      setError('An English device voice is unavailable. You can read the prompt below.');
-      return;
-    }
-    setError('');
-    setSpeaking(true);
-    const utterance = new SpeechSynthesisUtterance(fallbackPrompt);
-    utterance.voice = voice;
-    utterance.lang = voice.lang;
-    deviceSpeech.current = utterance;
-    const done = () => {
-      if (deviceSpeech.current !== utterance) return;
-      deviceSpeech.current = null;
-      if (!scope.current?.signal.aborted) setSpeaking(false);
-    };
-    utterance.onend = done;
-    utterance.onerror = () => {
-      done();
-      if (!scope.current?.signal.aborted) setError('Device playback failed. You can read the prompt below.');
-    };
-    synth.speak(utterance);
-  }
-
   async function request(kind: 'prompt' | 'transcribe') {
     const signal = scope.current?.signal;
     if (!signal || signal.aborted || (kind === 'transcribe' && (!consent || !clip))) return;
     setBusy(true);
     setError('');
-    if (kind === 'prompt') setOfferDeviceVoice(false);
     try {
       const response = await fetch(voicePath + kind, {
         method: 'POST', signal, cache: 'no-store',
@@ -132,14 +100,7 @@ export function InterviewVoice({ provider, consentValue, fallbackPrompt, onUseTe
         setTranscript(text);
       }
     } catch {
-      if (!signal.aborted) {
-        if (kind === 'prompt' && fallbackPrompt) {
-          setOfferDeviceVoice(true);
-          setError('Cloud playback is unavailable. Try your device voice.');
-        } else {
-          setError('Voice is unavailable. You can continue by typing.');
-        }
-      }
+      if (!signal.aborted) setError('Voice is unavailable. You can continue by typing.');
     } finally {
       if (!signal.aborted) {
         if (kind === 'transcribe') setClip(null);
@@ -150,10 +111,7 @@ export function InterviewVoice({ provider, consentValue, fallbackPrompt, onUseTe
 
   return <fieldset>
     <legend>Voice interview practice</legend>
-    <button type="button" disabled={busy || recording || speaking} onClick={() => void request('prompt')}>Hear interview prompt</button>
-    {offerDeviceVoice && <button type="button" disabled={recording || speaking}
-      onClick={playOnDevice}>Play with device voice</button>}
-    {speaking && <p role="status">Playing interview prompt…</p>}
+    <button type="button" disabled={busy || recording} onClick={() => void request('prompt')}>Hear interview prompt</button>
     {promptUrl && <audio key={promptUrl} src={promptUrl} controls autoPlay aria-label="Spoken interview prompt" />}
     {mimeType && typeof navigator.mediaDevices?.getUserMedia === 'function' ? <>
       <label className="profile-choice"><input type="checkbox" checked={consent} disabled={recording || busy}
@@ -165,7 +123,7 @@ export function InterviewVoice({ provider, consentValue, fallbackPrompt, onUseTe
         ? <button type="button" onClick={() => {
           if (recorder.current?.state === 'recording') recorder.current.stop();
         }}>Stop recording</button>
-        : <button type="button" disabled={busy || !consent || speaking} onClick={() => void start()}>Start recording</button>}
+        : <button type="button" disabled={busy || !consent} onClick={() => void start()}>Start recording</button>}
       {clip && <div>
         <button type="button" disabled={busy} onClick={() => void request('transcribe')}>Transcribe recording</button>
         <button type="button" disabled={busy} onClick={() => setClip(null)}>Discard recording</button>
