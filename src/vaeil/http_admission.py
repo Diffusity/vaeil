@@ -14,12 +14,14 @@ from vaeil.domain.profile import InvalidValuesProfileError, ProfileDraftInput, p
 from vaeil.domain.repository import RepositoryError, ApplicationConflictError, InviteConflictError
 from vaeil.adapters.authentication import PasswordPolicyError, PasswordBusyError
 
+from vaeil.domain.interview import FICTIONAL_COACHING_EXAMPLE, SpeechUnavailable
 from vaeil.domain.summary import UnsafeSummaryError
 
 COOKIE = "vaeil_session"
 
 
-def attach_admission_routes(app, provider, *, message_provider=None, reveal_provider=None, matching_provider=None, safety_provider=None):
+def attach_admission_routes(app, provider, *, message_provider=None, reveal_provider=None, matching_provider=None,
+                            safety_provider=None, interview_speech=None, interview_coaching=None):
     def safe_response(payload, status=200):
         return JSONResponse(payload, status_code=status, headers={"Cache-Control": "no-store"})
 
@@ -110,7 +112,28 @@ def attach_admission_routes(app, provider, *, message_provider=None, reveal_prov
 
     @app.get("/api/me/interview")
     def interview(principal=Depends(actor), application=Depends(provider)):
-        return safe_response(application.own_interview(actor=principal))
+        view = application.own_interview(actor=principal)
+        if interview_speech is not None:
+            view["voice_available"] = True
+            view["voice_provider"] = interview_speech.provider
+            view["voice_consent"] = interview_speech.consent
+        if interview_coaching is not None:
+            view["coaching_example"] = FICTIONAL_COACHING_EXAMPLE
+        return safe_response(view)
+
+    if interview_speech is not None:
+        from vaeil.http_interview_voice import attach_interview_voice_routes
+        attach_interview_voice_routes(app, provider, speech=interview_speech, actor=actor,
+                                      check_origin=check_origin, safe_response=safe_response)
+
+    if interview_coaching is not None:
+        @app.post("/api/me/interview/coaching/example", dependencies=[Depends(check_origin)])
+        def coach_example(principal=Depends(actor), application=Depends(provider)):
+            application.own_interview(actor=principal)
+            try:
+                return safe_response({"suggestion": interview_coaching.coach_fictional_example()})
+            except SpeechUnavailable:
+                return safe_response({"reason": "coaching_unavailable"}, 503)
 
     def interview_generation(body):
         generation = body.get("generation", 0)

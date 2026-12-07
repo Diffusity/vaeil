@@ -37,8 +37,20 @@ def demo_member() -> Member:
     return Member(identity, Pseudonym("Comet"), profile)
 
 
-def create_app(*, admission_application=None, message_application=None, reveal_application=None) -> FastAPI:
+def create_app(*, admission_application=None, message_application=None, reveal_application=None,
+               interview_speech=None, interview_coaching=None) -> FastAPI:
     runtime = RuntimeAdmission()
+    groq_key = os.environ.get("GROQ_API_KEY", "").strip()
+    if groq_key and os.environ.get("VAEIL_GROQ_INTERVIEW") == "1":
+        from vaeil.adapters.groq_interview import GroqInterview
+        groq = GroqInterview(groq_key)
+        if interview_speech is None:
+            interview_speech = groq
+        if interview_coaching is None:
+            interview_coaching = groq
+    if interview_speech is None and os.environ.get("VAEIL_GOOGLE_SPEECH") == "1":
+        from vaeil.adapters.google_speech import GoogleInterviewSpeech
+        interview_speech = GoogleInterviewSpeech()
 
     @asynccontextmanager
     async def lifespan(app):
@@ -65,7 +77,9 @@ def create_app(*, admission_application=None, message_application=None, reveal_a
         return SafetyApplication(application.repository, tokens=application.tokens, clock=application.clock)
 
     attach_admission_routes(app, admission_provider, message_provider=message_provider,
-                            reveal_provider=reveal_provider, matching_provider=matching_provider, safety_provider=safety_provider)
+                            reveal_provider=reveal_provider, matching_provider=matching_provider,
+                            safety_provider=safety_provider, interview_speech=interview_speech,
+                            interview_coaching=interview_coaching)
     member = demo_member()
     context = ConversationRevealState("demo-pair", ("demo-subject", "demo-viewer"), False)
 
