@@ -14,7 +14,7 @@ from vaeil.domain.profile import InvalidValuesProfileError, ProfileDraftInput, p
 from vaeil.domain.repository import RepositoryError, ApplicationConflictError, InviteConflictError
 from vaeil.adapters.authentication import PasswordPolicyError, PasswordBusyError
 
-from vaeil.domain.interview import FICTIONAL_COACHING_EXAMPLE, SpeechUnavailable
+from vaeil.domain.interview import FICTIONAL_COACHING_EXAMPLE, SpeechUnavailable, spoken_interview_prompt
 from vaeil.domain.summary import UnsafeSummaryError
 
 COOKIE = "vaeil_session"
@@ -117,6 +117,7 @@ def attach_admission_routes(app, provider, *, message_provider=None, reveal_prov
             view["voice_available"] = True
             view["voice_provider"] = interview_speech.provider
             view["voice_consent"] = interview_speech.consent
+            view["spoken_prompt"] = spoken_interview_prompt(len(view["transcript"]))
         if interview_coaching is not None:
             view["coaching_example"] = FICTIONAL_COACHING_EXAMPLE
         return safe_response(view)

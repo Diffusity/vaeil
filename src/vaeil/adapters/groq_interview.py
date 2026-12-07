@@ -1,10 +1,14 @@
 """Groq voice practice and coaching for a fixed fictional example."""
 
+from logging import getLogger
 from threading import BoundedSemaphore
 
 import httpx
 
 from vaeil.domain.interview import FICTIONAL_COACHING_EXAMPLE, SpeechUnavailable
+
+
+logger = getLogger(__name__)
 
 
 class GroqInterview:
@@ -26,7 +30,11 @@ class GroqInterview:
             )
             response.raise_for_status()
             return response
+        except httpx.HTTPStatusError as error:
+            logger.warning("Groq %s returned HTTP %s", path, error.response.status_code)
+            raise SpeechUnavailable("Groq interview service is unavailable.") from None
         except httpx.HTTPError:
+            logger.warning("Groq %s could not be reached", path)
             raise SpeechUnavailable("Groq interview service is unavailable.") from None
         finally:
             self._capacity.release()
@@ -38,6 +46,7 @@ class GroqInterview:
         })
         audio = response.content
         if not audio.startswith(b"RIFF") or audio[8:12] != b"WAVE":
+            logger.warning("Groq audio/speech returned data without a WAV header")
             raise SpeechUnavailable("Invalid audio response.")
         return audio
 

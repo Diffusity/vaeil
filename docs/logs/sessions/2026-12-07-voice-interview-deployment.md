@@ -11,3 +11,8 @@
 - The user requested an alternative provider and an AI coaching API while the Google billing setup was blocked. Groq is opt-in for English voice practice. Consent names the active provider and is bound to it.
 - Coaching for the demo uses a fixed fictional example and reads no Member content into the provider request. Revisit the scope if the user approves a provider and data policy for personalized coaching.
 - Local results: seven Python checks passed, two PostgreSQL variants skipped, two Chromium scenarios passed, and the frontend build, type check and Ruff passed. Provider requests used fixtures. Render still needs a Groq API key before live verification.
+
+## Live verification and playback recovery
+
+- Render deployed the checked Groq build at f38eb358ad0e03cac24eadd1f9b3cd8f3e26d51c. One fictional Member with no publishable profile received a live coaching suggestion. Groq transcribed a synthetic answer, the endpoint required Groq-specific consent, and the saved transcript stayed empty.
+- The live Groq speech request failed. The follow-up provides an opt-in local browser voice for the generic prompt only, and records redacted upstream statuses to make cloud playback failures diagnosable.

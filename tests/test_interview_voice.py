@@ -40,6 +40,7 @@ def test_voice_prompt_omits_private_answer_and_transcription_requires_consent(tm
             login(client, "a")
             assert client.get(root).json()["voice_available"] is True
             assert client.post(root + "/answers", json={"answer": "My private answer."}).status_code == 200
+            assert client.get(root).json()["spoken_prompt"] == "What makes that experience important to you?"
             audio = client.post(prompt)
             assert audio.content == b"fictional MP3"
             assert audio.headers["content-type"] == "audio/mpeg"

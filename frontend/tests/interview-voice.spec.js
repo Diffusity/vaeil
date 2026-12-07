@@ -76,3 +76,35 @@ test('AI coaching uses the displayed fictional example without sending a draft',
   await expect(coaching.getByRole('status')).toHaveText('Suggest a time and make it easy to decline.');
   await expect(answer).toHaveValue('Private draft answer');
 });
+
+test('the generic prompt can use a local voice when cloud playback fails', async ({ page, baseURL }) => {
+  const login = await page.request.post('/api/sessions', {
+    headers: { Origin: baseURL },
+    data: { email: 'browser-a@example.invalid', password: 'Fictional chat password' },
+  });
+  expect(login.ok()).toBeTruthy();
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'speechSynthesis', {
+      value: {
+        getVoices: () => [{ name: 'Local test voice', lang: 'en-US', localService: true }],
+        speak: utterance => { document.body.dataset.spokenPrompt = utterance.text; utterance.onend(); },
+        cancel() {},
+      },
+    });
+    window.SpeechSynthesisUtterance = class {
+      constructor(text) { this.text = text; }
+    };
+  });
+  await page.route('**/api/me/interview', async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: {
+      ...await response.json(), voice_available: true, spoken_prompt: 'What do you value?',
+      question: 'You mentioned a private detail. What do you value?',
+    } });
+  });
+  await page.route('**/api/me/interview/voice/prompt', route => route.fulfill({ status: 503 }));
+  await page.goto('/#profile');
+  await page.getByRole('button', { name: 'Hear interview prompt' }).click();
+  await page.getByRole('button', { name: 'Play with device voice' }).click();
+  await expect(page.locator('body')).toHaveAttribute('data-spoken-prompt', 'What do you value?');
+});
